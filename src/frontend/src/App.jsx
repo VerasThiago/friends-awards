@@ -10,6 +10,7 @@ import Results from './pages/Results';
 function App() {
   const [user, setUser] = useState(null);
   const [service, setService] = useState(null);
+  const [joinUrl, setJoinUrl] = useState(null);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
 
@@ -18,6 +19,7 @@ function App() {
       const data = await getStatus();
       setService(data.service);
       setUser(data.user);
+      setJoinUrl(data.joinUrl || null);
     } catch (error) {
       console.error("Failed to fetch status:", error);
     } finally {
@@ -52,7 +54,7 @@ function App() {
         path="/"
         element={
           user || (service && service.status === 'finished') ? (
-            <Home user={user} service={service} onStart={fetchStatus} />
+            <Home user={user} service={service} joinUrl={joinUrl} />
           ) : (
             <Navigate to="/signup" replace />
           )
@@ -60,7 +62,7 @@ function App() {
       />
       <Route
         path="/admin"
-        element={user && user.is_admin ? <AdminPanel user={user} service={service} onUpdate={fetchStatus} /> : <Navigate to="/" />}
+        element={user && user.is_admin ? <AdminPanel user={user} service={service} joinUrl={joinUrl} onUpdate={fetchStatus} /> : <Navigate to="/" />}
       />
       <Route
         path="/voting"

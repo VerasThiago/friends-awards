@@ -15,8 +15,10 @@ The `service` object tracks the overall state of the awards ceremony.
 }
 ```
 
+The host sets `name` and `description` in the Host Panel.
+
 ### `status` Options
-- **`not_started`**: The initial state. The Admin Panel allows adding categories. The "Start Awards" button is visible to admins. Users see a "Waiting for Admin" message.
+- **`not_started`**: The initial state. In the Host Panel the host names the event, adds, reorders and removes categories, and can remove participants. "Start Awards" needs at least one category and three participants. Users see a "Waiting for the Host" message.
 - **`started`**: The awards ceremony is in progress. The `active_round_id` points to the current category being voted on. Users are directed to the Voting page.
 - **`finished`**: All categories have been voted on and completed. The application shows a "Awards Finished" message.
 
@@ -37,11 +39,8 @@ The `participants` array stores information about all users in the session.
 
 ### Key Fields
 - **`token`** *(string)*: Secret given to the participant's browser at sign-up and sent with every request (`X-Auth-Token` header). The server identifies users by it, so keep it private: `/api/status` and `/api/results` never return it, nor `ip`. A device without a token is recognised by `ip` and given the participant's token (participants created before tokens existed get one then).
-- **`is_admin`** *(boolean)*:
-    - If `true`, the user is a manager of the game.
-    - **Non-participating**: Admins cannot vote and cannot be voted for.
-    - **TV View**: The voting screen for admins is optimized for a TV display (hides candidate list, shows status and controls).
-    - **Results**: Admins are excluded from the "Thank You" grid and reveal animations.
+- **`is_admin`** *(boolean)*: Always `false` for new participants. The host is not a participant: it is whoever uses the app **on the computer running the server** (requests from `localhost`), so it never appears in this list. The host can't vote or be voted for, and its voting screen is a TV view (status and controls, no ballot).
+    - Databases from before the host role may have a participant with `is_admin: true`. That participant can still run the show from their own device, and is left out of voting and results, as before.
 
 ## Rounds Configuration (`rounds`)
 

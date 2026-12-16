@@ -1,60 +1,67 @@
-import React, { useState } from 'react';
-import { startService } from '../api';
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
 
-const Home = ({ user, service, onStart }) => {
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState('');
+const Home = ({ user, service, joinUrl }) => {
     const navigate = useNavigate();
-
-    const handleStart = async () => {
-        setLoading(true);
-        try {
-            await startService();
-            onStart(); // Refresh state
-        } catch (err) {
-            setError(err.message);
-        } finally {
-            setLoading(false);
-        }
-    };
+    const isHost = user && user.is_admin;
 
     return (
         <div className="card animate-fade-in">
-            <h1>Mãe Awards 2025</h1>
-            {user ? <p>Welcome, <strong>{user.name}</strong>!</p> : <p>Welcome, Guest!</p>}
+            <h1>{service.name}</h1>
+            {isHost ? (
+                <p>This computer is the <strong>host</strong>: it runs the show on the TV and doesn't vote.</p>
+            ) : user ? (
+                <p>Welcome, <strong>{user.name}</strong>!</p>
+            ) : (
+                <p>Welcome, Guest!</p>
+            )}
+
+            {isHost && joinUrl && service.status !== 'finished' && (
+                <div className="join-box">
+                    Friends join from their phones (same Wi-Fi) at
+                    <div className="join-url">{joinUrl}</div>
+                </div>
+            )}
 
             {service.status === 'finished' ? (
                 <div>
                     <h2>The Awards are Over!</h2>
                     <p>Check out the winners!</p>
-                    <button
-                        onClick={() => navigate('/results')}
-                        style={{ background: 'linear-gradient(45deg, #ff00cc, #3333ff)', border: 'none' }}
-                    >
-                        View Results 🏆
-                    </button>
+                    <div className="button-row">
+                        <button
+                            onClick={() => navigate('/results')}
+                            style={{ background: 'linear-gradient(45deg, #ff00cc, #3333ff)', border: 'none' }}
+                        >
+                            View Results 🏆
+                        </button>
+                        {isHost && <button onClick={() => navigate('/admin')}>Host Panel</button>}
+                    </div>
                 </div>
             ) : service.status === 'started' ? (
                 <div>
                     <h2>Voting is Open!</h2>
-                    <p>Go cast your votes!</p>
-                    <button onClick={() => navigate('/voting')}>Go to Voting</button>
+                    {isHost ? (
+                        <div className="button-row">
+                            <button onClick={() => navigate('/voting')}>Show the Round on the TV</button>
+                            <button onClick={() => navigate('/admin')}>Host Panel</button>
+                        </div>
+                    ) : (
+                        <>
+                            <p>Go cast your votes!</p>
+                            <button onClick={() => navigate('/voting')}>Go to Voting</button>
+                        </>
+                    )}
                 </div>
             ) : (
                 <div>
                     <p>The awards haven't started yet.</p>
-                    {user && user.is_admin ? (
-                        <div>
-                            <button onClick={() => navigate('/admin')}>Admin Panel</button>
-                            <p style={{ fontSize: '0.8em', marginTop: '10px' }}>Go to Admin Panel to manage categories and start the awards.</p>
-                        </div>
+                    {isHost ? (
+                        <button onClick={() => navigate('/admin')}>Set Up the Awards</button>
                     ) : (
                         <button disabled style={{ opacity: 0.5, cursor: 'not-allowed' }}>
-                            Waiting for Admin to Start
+                            Waiting for the Host to Start
                         </button>
                     )}
-                    {error && <p style={{ color: '#ff4d4d', marginTop: '10px' }}>{error}</p>}
                 </div>
             )}
         </div>

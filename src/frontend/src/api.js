@@ -66,3 +66,17 @@ export const nextRound = () =>
 
 export const prevRound = () =>
     request('/prev', { method: 'POST', body: {}, fallbackError: 'Previous round failed' });
+
+// ---- Host setup ----
+
+export const setEventDetails = (name, description) =>
+    request('/event', { method: 'POST', body: { name, description }, fallbackError: 'Failed to save the event' });
+
+export const removeCategory = (categoryId) =>
+    request(`/categories/${encodeURIComponent(categoryId)}/delete`, { method: 'POST', body: {}, fallbackError: 'Failed to remove category' });
+
+export const moveCategory = (categoryId, direction) =>
+    request(`/categories/${encodeURIComponent(categoryId)}/move`, { method: 'POST', body: { direction }, fallbackError: 'Failed to move category' });
+
+export const removeParticipant = (participantId) =>
+    request(`/participants/${encodeURIComponent(participantId)}/delete`, { method: 'POST', body: {}, fallbackError: 'Failed to remove participant' });

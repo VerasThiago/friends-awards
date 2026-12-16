@@ -1,3 +1,7 @@
+// The event's rules and its database (settings.json).
+//
+// Who may call what is decided in server.js: setup and flow actions are for
+// the host only, voting is for participants only.
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -30,6 +34,29 @@ const writeSettings = (data) => {
     }
 };
 
+const load = () => {
+    const settings = readSettings();
+    if (!settings) throw new Error("Database error");
+    return settings;
+};
+
+const requireSetupPhase = (settings) => {
+    if (settings.service.status !== 'not_started') {
+        throw new Error("This can only be changed before the awards start");
+    }
+};
+
+const newRound = (categoryId) => ({
+    id: Date.now().toString(),
+    category_id: categoryId,
+    status: 'voting',
+    votes: [],
+    has_draw: false,
+    tie_break_participants: [],
+    tie_break_votes: [],
+    result: null,
+});
+
 module.exports = {
     getSettings: () => readSettings(),
 
@@ -47,8 +74,7 @@ module.exports = {
     },
 
     registerUser: (name, photo, ip) => {
-        const settings = readSettings();
-        if (!settings) throw new Error("Database error");
+        const settings = load();
 
         if (settings.participants.find(p => p.ip === ip)) {
             throw new Error("User already registered");
@@ -63,9 +89,7 @@ module.exports = {
                 if (extension) {
                     const data = Buffer.from(matches[2], 'base64');
                     const filename = `user-${Date.now()}.${extension}`;
-                    const uploadPath = path.join(UPLOADS_DIR, filename);
-
-                    fs.writeFileSync(uploadPath, data);
+                    fs.writeFileSync(path.join(UPLOADS_DIR, filename), data);
                     photoPath = `/uploads/${filename}`;
                 }
             } catch (err) {
@@ -88,12 +112,67 @@ module.exports = {
         return newParticipant;
     },
 
-    startService: (userId, action = null) => {
-        const settings = readSettings();
-        const participant = settings.participants.find(p => p.id === userId);
-        if (!participant || !participant.is_admin) {
-            throw new Error("Unauthorized");
-        }
+    // ---- Setup (host, before the awards start) ----
+
+    setEventDetails: (name, description) => {
+        const settings = load();
+        if (!name || !name.trim()) throw new Error("The event needs a name");
+        settings.service.name = name.trim();
+        settings.service.description = (description || '').trim();
+        writeSettings(settings);
+        return settings.service;
+    },
+
+    addCategory: (name, description) => {
+        const settings = load();
+        if (!name || !name.trim()) throw new Error("The category needs a name");
+        const newCategory = {
+            id: Date.now().toString(),
+            name: name.trim(),
+            description: (description || '').trim()
+        };
+        settings.categories.push(newCategory);
+        writeSettings(settings);
+        return newCategory;
+    },
+
+    removeCategory: (categoryId) => {
+        const settings = load();
+        requireSetupPhase(settings);
+        const before = settings.categories.length;
+        settings.categories = settings.categories.filter(c => c.id !== categoryId);
+        if (settings.categories.length === before) throw new Error("Category not found");
+        writeSettings(settings);
+        return settings.categories;
+    },
+
+    moveCategory: (categoryId, direction) => {
+        const settings = load();
+        requireSetupPhase(settings);
+        const from = settings.categories.findIndex(c => c.id === categoryId);
+        if (from === -1) throw new Error("Category not found");
+        const to = from + (direction === 'up' ? -1 : 1);
+        if (to < 0 || to >= settings.categories.length) return settings.categories;
+        const [moved] = settings.categories.splice(from, 1);
+        settings.categories.splice(to, 0, moved);
+        writeSettings(settings);
+        return settings.categories;
+    },
+
+    removeParticipant: (participantId) => {
+        const settings = load();
+        requireSetupPhase(settings);
+        const before = settings.participants.length;
+        settings.participants = settings.participants.filter(p => p.id !== participantId);
+        if (settings.participants.length === before) throw new Error("Participant not found");
+        writeSettings(settings);
+        return true;
+    },
+
+    // ---- Flow (host) ----
+
+    startService: (action = null) => {
+        const settings = load();
 
         if (settings.rounds.length > 0) {
             if (!action) {
@@ -115,47 +194,24 @@ module.exports = {
         if (settings.categories.length === 0) {
             throw new Error("No categories to start voting");
         }
+        if (settings.participants.filter(p => !p.is_admin).length < 3) {
+            throw new Error("At least 3 participants need to join before starting");
+        }
 
         // Initialize first round
-        const firstCategory = settings.categories[0];
-        const newRound = {
-            id: Date.now().toString(),
-            category_id: firstCategory.id,
-            status: 'voting',
-            votes: [],
-            has_draw: false,
-            tie_break_participants: [],
-            tie_break_votes: [],
-            result: null
-        };
-
-        settings.rounds.push(newRound);
+        const round = newRound(settings.categories[0].id);
+        settings.rounds.push(round);
         settings.service.status = 'started';
-        settings.service.active_round_id = newRound.id;
+        settings.service.active_round_id = round.id;
 
         writeSettings(settings);
         return settings.service;
     },
 
-    addCategory: (userId, name, description) => {
-        const settings = readSettings();
-        const participant = settings.participants.find(p => p.id === userId);
-        if (!participant || !participant.is_admin) {
-            throw new Error("Unauthorized");
-        }
-
-        const newCategory = {
-            id: Date.now().toString(),
-            name,
-            description
-        };
-        settings.categories.push(newCategory);
-        writeSettings(settings);
-        return newCategory;
-    },
+    // ---- Voting (participants) ----
 
     vote: (voterId, roundId, votedForId) => {
-        const settings = readSettings();
+        const settings = load();
         const round = settings.rounds.find(r => r.id === roundId);
 
         if (!round) throw new Error("Round not found");
@@ -211,12 +267,10 @@ module.exports = {
         return true;
     },
 
-    revealRound: (userId) => {
-        const settings = readSettings();
-        const participant = settings.participants.find(p => p.id === userId);
-        if (!participant || !participant.is_admin) {
-            throw new Error("Unauthorized");
-        }
+    // ---- Rounds (host) ----
+
+    revealRound: () => {
+        const settings = load();
 
         const round = settings.rounds.find(r => r.id === settings.service.active_round_id);
         if (!round) throw new Error("No active round");
@@ -233,43 +287,24 @@ module.exports = {
             stats[v.votedForId] = (stats[v.votedForId] || 0) + 1;
         });
 
-        // Find max votes
-        let maxVotes = 0;
-        Object.values(stats).forEach(count => {
-            if (count > maxVotes) maxVotes = count;
-        });
-
-        // Find winners (ids with maxVotes)
+        const maxVotes = Math.max(...Object.values(stats));
         const winners = Object.keys(stats).filter(id => stats[id] === maxVotes);
 
+        round.status = 'revealing'; // Frontend plays the animation, then shows the result
         if (winners.length > 1) {
-            // Tie Breaker
             round.has_draw = true;
-            round.status = 'revealing'; // Show animation first
             round.tie_break_participants = winners;
-            round.result = {
-                winnerId: 'draw',
-                stats
-            };
+            round.result = { winnerId: 'draw', stats };
         } else {
-            // Winner found
-            round.status = 'revealing'; // Frontend will play animation then show result
-            round.result = {
-                winnerId: winners[0],
-                stats
-            };
+            round.result = { winnerId: winners[0], stats };
         }
 
         writeSettings(settings);
         return round;
     },
 
-    startTieBreaker: (userId) => {
-        const settings = readSettings();
-        const participant = settings.participants.find(p => p.id === userId);
-        if (!participant || !participant.is_admin) {
-            throw new Error("Unauthorized");
-        }
+    startTieBreaker: () => {
+        const settings = load();
 
         const round = settings.rounds.find(r => r.id === settings.service.active_round_id);
         if (!round) throw new Error("No active round");
@@ -285,12 +320,8 @@ module.exports = {
         return round;
     },
 
-    nextRound: (userId) => {
-        const settings = readSettings();
-        const participant = settings.participants.find(p => p.id === userId);
-        if (!participant || !participant.is_admin) {
-            throw new Error("Unauthorized");
-        }
+    nextRound: () => {
+        const settings = load();
 
         const currentRound = settings.rounds.find(r => r.id === settings.service.active_round_id);
         if (!currentRound) throw new Error("No active round");
@@ -302,36 +333,22 @@ module.exports = {
         }
         currentRound.status = 'completed';
 
-        // Find next category
         const currentCategoryIndex = settings.categories.findIndex(c => c.id === currentRound.category_id);
         if (currentCategoryIndex === -1 || currentCategoryIndex === settings.categories.length - 1) {
             // Finished
             settings.service.status = 'finished';
             settings.service.active_round_id = null;
         } else {
-            // Next category
             const nextCategory = settings.categories[currentCategoryIndex + 1];
 
-            // Check if round already exists for this category
+            // Going back and then forward again reuses the round that exists.
             const existingRound = settings.rounds.find(r => r.category_id === nextCategory.id);
-
             if (existingRound) {
                 settings.service.active_round_id = existingRound.id;
-                // If we are reusing a round, we might want to ensure it's not in a weird state?
-                // For now, assume we just go back to whatever state it was (likely completed or voting if we went back then forward)
             } else {
-                const newRound = {
-                    id: Date.now().toString(),
-                    category_id: nextCategory.id,
-                    status: 'voting',
-                    votes: [],
-                    has_draw: false,
-                    tie_break_participants: [],
-                    tie_break_votes: [],
-                    result: null
-                };
-                settings.rounds.push(newRound);
-                settings.service.active_round_id = newRound.id;
+                const round = newRound(nextCategory.id);
+                settings.rounds.push(round);
+                settings.service.active_round_id = round.id;
             }
         }
 
@@ -339,12 +356,8 @@ module.exports = {
         return settings.service;
     },
 
-    prevRound: (userId) => {
-        const settings = readSettings();
-        const participant = settings.participants.find(p => p.id === userId);
-        if (!participant || !participant.is_admin) {
-            throw new Error("Unauthorized");
-        }
+    prevRound: () => {
+        const settings = load();
 
         const currentRound = settings.rounds.find(r => r.id === settings.service.active_round_id);
         let currentCategoryIndex = -1;
@@ -360,7 +373,6 @@ module.exports = {
             throw new Error("No previous category");
         }
 
-        // Previous category
         const prevCategory = settings.categories[currentCategoryIndex - 1];
         const prevRound = settings.rounds.find(r => r.category_id === prevCategory.id);
 
