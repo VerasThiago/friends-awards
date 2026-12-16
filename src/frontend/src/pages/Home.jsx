@@ -34,6 +34,11 @@ const Home = ({ user, service, joinUrl }) => {
                         >
                             View Results 🏆
                         </button>
+                        {service.archive_id && (
+                            <button onClick={() => navigate(`/retrospective/${service.archive_id}`)}>
+                                Play the Retrospective 🎬
+                            </button>
+                        )}
                         {isHost && <button onClick={() => navigate('/admin')}>Host Panel</button>}
                     </div>
                 </div>

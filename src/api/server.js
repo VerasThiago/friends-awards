@@ -184,6 +184,19 @@ app.post('/api/vote', requireParticipant, handle(req => {
     return { success: true };
 }));
 
+// Retrospective: saved events
+app.get('/api/archives', (req, res) => res.json(archive.listArchives()));
+app.get('/api/archives/:id', (req, res) => {
+    const data = archive.getArchiveForViewing(req.params.id);
+    if (!data) return res.status(404).json({ error: "Archive not found" });
+    res.json(data);
+});
+app.get('/archive-photos/:id/:file', (req, res) => {
+    const file = archive.photoFile(req.params.id, req.params.file);
+    if (!file) return res.status(404).end();
+    res.sendFile(file);
+});
+
 // The "catchall" handler: for any request that doesn't
 // match one above, send back React's index.html file.
 app.get('*', (req, res) => {

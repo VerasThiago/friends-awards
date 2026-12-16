@@ -1,4 +1,4 @@
-// Saved events ("archives").
+// Saved events ("archives"), used by the retrospective.
 //
 // Each archive is a folder under src/api/archives/<id>/ holding results.json
 // (the event's database: service, participants, categories, rounds) and a
@@ -9,7 +9,7 @@ const path = require('path');
 
 const ARCHIVES_DIR = path.join(__dirname, 'archives');
 const UPLOADS_DIR = path.join(__dirname, 'uploads');
-const SAFE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/; // archive ids
+const SAFE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
 // Writes JSON through a temporary file and a rename, so a crash mid-write
 // never leaves a half-written file behind.
@@ -92,4 +92,50 @@ const saveArchive = (db, { id, photoDirs = [UPLOADS_DIR] } = {}) => {
     return { id, missingPhotos };
 };
 
-module.exports = { ARCHIVES_DIR, UPLOADS_DIR, writeJsonAtomic, saveArchive };
+const readArchive = (id) => {
+    if (!SAFE_NAME.test(id)) return null;
+    try {
+        return JSON.parse(fs.readFileSync(path.join(ARCHIVES_DIR, id, 'results.json'), 'utf8'));
+    } catch {
+        return null;
+    }
+};
+
+const listArchives = () => {
+    if (!fs.existsSync(ARCHIVES_DIR)) return [];
+    return fs.readdirSync(ARCHIVES_DIR)
+        .map(readArchive)
+        .filter(Boolean)
+        .map(a => ({
+            id: a.id,
+            name: a.service && a.service.name,
+            event_date: a.event_date,
+            participants: a.participants.filter(p => !p.is_admin).length,
+            categories: a.categories.length,
+        }))
+        .sort((a, b) => String(b.event_date).localeCompare(String(a.event_date)));
+};
+
+// The archive as the retrospective needs it: photo paths become URLs, and
+// votes lose their voterId, so nobody can see who voted for whom.
+const getArchiveForViewing = (id) => {
+    const archive = readArchive(id);
+    if (!archive) return null;
+    const anonymous = (votes) => (votes || []).map(v => ({ votedForId: v.votedForId }));
+    return {
+        ...archive,
+        participants: archive.participants.map(p => ({
+            ...p,
+            photo: p.photo ? `/archive-photos/${encodeURIComponent(id)}/${encodeURIComponent(path.basename(p.photo))}` : null,
+        })),
+        rounds: archive.rounds.map(r => ({ ...r, votes: anonymous(r.votes), tie_break_votes: anonymous(r.tie_break_votes) })),
+    };
+};
+
+const photoFile = (id, file) => {
+    if (!SAFE_NAME.test(id) || !SAFE_NAME.test(file)) return null;
+    const full = path.join(ARCHIVES_DIR, id, 'photos', file);
+    return fs.existsSync(full) ? full : null;
+};
+
+module.exports = { ARCHIVES_DIR, UPLOADS_DIR, writeJsonAtomic, saveArchive, listArchives, getArchiveForViewing, photoFile };

@@ -83,3 +83,9 @@ export const removeParticipant = (participantId) =>
 
 export const newEvent = () =>
     request('/new-event', { method: 'POST', body: {}, fallbackError: 'Failed to start a new event' });
+
+// ---- Retrospective ----
+
+export const getArchives = () => request('/archives');
+
+export const getArchive = (id) => request(`/archives/${encodeURIComponent(id)}`, { fallbackError: 'Archive not found' });

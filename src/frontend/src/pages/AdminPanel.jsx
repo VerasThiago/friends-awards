@@ -280,6 +280,11 @@ const AdminPanel = ({ user, service, joinUrl, onUpdate }) => {
                             <p className="error-text">The results couldn't be archived. Check the server log.</p>
                         )}
                         <div className="button-row">
+                            {service.archive_id && (
+                                <button onClick={() => navigate(`/retrospective/${service.archive_id}`)} style={{ background: 'linear-gradient(45deg, #ff00cc, #3333ff)', border: 'none' }}>
+                                    Play the Retrospective 🎬
+                                </button>
+                            )}
                             <button onClick={() => run(prevRound)} style={{ background: 'rgba(255, 255, 255, 0.1)' }}>
                                 Previous Category
                             </button>

@@ -15,7 +15,8 @@ A real-time, interactive voting application for hosting your own awards ceremony
 - **Responsive Design**: Works great on mobile and desktop.
 - **Custom Categories**: Define your own fun categories with descriptions (e.g., "Best Dressed", "Most Likely to Succeed").
 - **Host Computer**: The computer running the server is the host: it sets up the event and runs the show on the TV, without signing up, voting or being voted for.
-- **Saved Results**: Each finished event is archived with its photos.
+- **Saved Results**: Each finished event is archived with its photos, ready for a retrospective.
+- **Animated Retrospective**: Replay any past event (or any database file) as a slideshow for the TV.
 
 ## 🎥 Demo
 
@@ -83,11 +84,13 @@ npm start
 - **Friends join from their phones** on the same Wi-Fi at the network address shown in the terminal and on the host's screen (e.g. `http://192.168.1.20:3000`).
 - At least 3 participants must join before the host can start.
 
-### Saving Results
+### Saving Results and the Retrospective
 
 When the host finishes the last category, the event is saved automatically to `src/api/archives/<date>_<event-name>/`: a `results.json` plus a `photos/` folder with copies of everyone's photos. After that, **Start a New Event** in the Host Panel clears the votes for next time (participants and categories are kept, so you can edit them).
 
-To save an older database (e.g. last year's `settings.json`) as an archive too:
+Open `http://localhost:3000/retrospective` to replay a saved event as an animated slideshow: every award with its vote bars and winner, the highlights of the night, and the final standings. Keys: `→`/`←` to skip, `space` to pause, `F` for fullscreen, `Esc` to exit. You can also open any database file there directly. Only vote totals are shown, never who voted for whom.
+
+To add an older database (e.g. last year's `settings.json`) to the saved events:
 
 ```bash
 npm run import-db -- path/to/old_db.json --photos path/to/old/uploads
