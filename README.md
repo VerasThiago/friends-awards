@@ -14,7 +14,7 @@ A real-time, interactive voting application for hosting your own awards ceremony
 - **Results Statistics**: Highlights the "Biggest Winner" and "Most Voted" participants at the end.
 - **Responsive Design**: Works great on mobile and desktop.
 - **Custom Categories**: Define your own fun categories with descriptions (e.g., "Best Dressed", "Most Likely to Succeed").
-- **Non-Participating Admin**: The host manages the game without influencing the results.
+- **Host Computer**: The computer running the server is the host: it sets up the event and runs the show on the TV, without signing up, voting or being voted for.
 
 ## 🎥 Demo
 
@@ -78,8 +78,9 @@ To start both the backend server and the frontend build process:
 npm start
 ```
 
-- The application will be available at `http://localhost:3000`.
-- If you are on the same Wi-Fi network, other devices can access it via your local IP address (displayed in the terminal).
+- **On the computer running the server**, open `http://localhost:3000`. This computer is the **host**: connect it to the TV, set the event name and categories in the Host Panel, and control the rounds. It never signs up or votes.
+- **Friends join from their phones** on the same Wi-Fi at the network address shown in the terminal and on the host's screen (e.g. `http://192.168.1.20:3000`).
+- At least 3 participants must join before the host can start.
 
 ## ⚙️ Configuration
 
