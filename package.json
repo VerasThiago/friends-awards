@@ -7,7 +7,8 @@
     "start": "cd src/frontend && npm run build && cd ../.. && node src/api/server.js",
     "dev:api": "nodemon src/api/server.js",
     "dev:frontend": "cd src/frontend && npm run dev",
-    "dev": "concurrently \"npm run dev:api\" \"npm run dev:frontend\""
+    "dev": "concurrently \"npm run dev:api\" \"npm run dev:frontend\"",
+    "import-db": "node src/api/import-db.js"
   },
   "keywords": [],
   "author": "",
@@ -20,5 +21,14 @@
   "devDependencies": {
     "concurrently": "^8.2.2",
     "nodemon": "^3.1.0"
+  },
+  "nodemonConfig": {
+    "ignore": [
+      "src/api/*.json",
+      "src/api/archives/",
+      "src/api/backups/",
+      "src/api/uploads/",
+      "src/frontend/"
+    ]
   }
 }

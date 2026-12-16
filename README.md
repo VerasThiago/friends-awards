@@ -15,6 +15,7 @@ A real-time, interactive voting application for hosting your own awards ceremony
 - **Responsive Design**: Works great on mobile and desktop.
 - **Custom Categories**: Define your own fun categories with descriptions (e.g., "Best Dressed", "Most Likely to Succeed").
 - **Host Computer**: The computer running the server is the host: it sets up the event and runs the show on the TV, without signing up, voting or being voted for.
+- **Saved Results**: Each finished event is archived with its photos.
 
 ## 🎥 Demo
 
@@ -81,6 +82,18 @@ npm start
 - **On the computer running the server**, open `http://localhost:3000`. This computer is the **host**: connect it to the TV, set the event name and categories in the Host Panel, and control the rounds. It never signs up or votes.
 - **Friends join from their phones** on the same Wi-Fi at the network address shown in the terminal and on the host's screen (e.g. `http://192.168.1.20:3000`).
 - At least 3 participants must join before the host can start.
+
+### Saving Results
+
+When the host finishes the last category, the event is saved automatically to `src/api/archives/<date>_<event-name>/`: a `results.json` plus a `photos/` folder with copies of everyone's photos. After that, **Start a New Event** in the Host Panel clears the votes for next time (participants and categories are kept, so you can edit them).
+
+To save an older database (e.g. last year's `settings.json`) as an archive too:
+
+```bash
+npm run import-db -- path/to/old_db.json --photos path/to/old/uploads
+```
+
+Photos are matched by file name; anyone whose photo can't be found gets an initials avatar. Run it again with the same `--id` to update that archive once you find the photos.
 
 ## ⚙️ Configuration
 

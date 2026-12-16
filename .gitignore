@@ -23,3 +23,9 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 uploads/
+
+# Runtime data
+src/api/archives/
+src/api/backups/
+src/api/settings_backup_*.json
+src/api/*.tmp-*

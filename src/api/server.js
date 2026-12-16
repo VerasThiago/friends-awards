@@ -3,6 +3,7 @@ const os = require('os');
 const bodyParser = require('body-parser');
 const path = require('path');
 const logic = require('./logic');
+const archive = require('./archive');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
@@ -11,7 +12,7 @@ app.use(bodyParser.json({ limit: '50mb' })); // Increase limit for images
 
 // Serve static files from the React app
 app.use(express.static(path.join(__dirname, '../frontend/dist')));
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+app.use('/uploads', express.static(archive.UPLOADS_DIR));
 
 // ---- Identity ----
 //
@@ -175,6 +176,7 @@ app.post('/api/reveal', requireHost, handle(() => logic.revealRound()));
 app.post('/api/tie-breaker', requireHost, handle(() => logic.startTieBreaker()));
 app.post('/api/next', requireHost, handle(() => logic.nextRound()));
 app.post('/api/prev', requireHost, handle(() => logic.prevRound()));
+app.post('/api/new-event', requireHost, handle(() => logic.newEvent()));
 
 // Voting (participants)
 app.post('/api/vote', requireParticipant, handle(req => {

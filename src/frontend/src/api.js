@@ -80,3 +80,6 @@ export const moveCategory = (categoryId, direction) =>
 
 export const removeParticipant = (participantId) =>
     request(`/participants/${encodeURIComponent(participantId)}/delete`, { method: 'POST', body: {}, fallbackError: 'Failed to remove participant' });
+
+export const newEvent = () =>
+    request('/new-event', { method: 'POST', body: {}, fallbackError: 'Failed to start a new event' });

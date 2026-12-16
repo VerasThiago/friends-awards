@@ -11,16 +11,19 @@ The `service` object tracks the overall state of the awards ceremony.
   "name": "Friends Awards",
   "description": "Annual Friends Awards",
   "status": "started",
-  "active_round_id": "1763931255233"
+  "active_round_id": "1763931255233",
+  "started_at": "2026-12-12T21:00:00.000Z",
+  "finished_at": "2026-12-13T01:30:00.000Z",
+  "archive_id": "2026-12-12_friends-awards-2026"
 }
 ```
 
-The host sets `name` and `description` in the Host Panel.
+The host sets `name` and `description` in the Host Panel. `started_at` and `finished_at` are recorded automatically; `archive_id` names the folder in `src/api/archives/` where the results were saved when the event finished.
 
 ### `status` Options
 - **`not_started`**: The initial state. In the Host Panel the host names the event, adds, reorders and removes categories, and can remove participants. "Start Awards" needs at least one category and three participants. Users see a "Waiting for the Host" message.
 - **`started`**: The awards ceremony is in progress. The `active_round_id` points to the current category being voted on. Users are directed to the Voting page.
-- **`finished`**: All categories have been voted on and completed. The application shows a "Awards Finished" message.
+- **`finished`**: All categories have been voted on and completed. The results are archived (see below) and the app shows the results. **Start a New Event** in the Host Panel goes back to `not_started`: rounds are cleared, participants and categories are kept. (If an unfinished event is reset, it is first backed up to `src/api/backups/`.)
 
 ## Participants Configuration (`participants`)
 
@@ -76,3 +79,16 @@ The `rounds` array stores the history and current state of voting for each categ
 - **`result`** *(object)*: Populated when status is `revealing` or `completed`. Contains:
     - `winnerId`: ID of the winning participant.
     - `stats`: Object mapping participant IDs to their vote count (e.g., `{"id1": 5, "id2": 3}`).
+
+## Archives (`src/api/archives/`)
+
+When an event finishes, it is saved to `src/api/archives/<date>_<event-name>/`:
+
+- `results.json`: the event's database (`service`, `participants`, `categories`, `rounds`) plus `id`, `archived_at` and `event_date`. Participants' `ip` and `token` are removed. Each `photo` is a path inside the archive (`photos/user-….jpeg`), or `null` when the photo file wasn't found.
+- `photos/`: copies of the participants' photos, so the archive keeps working after `uploads/` is cleared.
+
+If the host goes back a category and finishes again, the same archive is updated. `npm run import-db -- <file.json>` turns an older database into an archive.
+
+## Writing the database
+
+`settings.json` is written by saving to a temporary file and renaming it, so a crash mid-write can't corrupt it. A missing `settings.json` is treated as an empty event, and fields missing from an older file are filled in with defaults. `archives/`, `backups/` and `uploads/` are not tracked by git.
