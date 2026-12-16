@@ -372,7 +372,7 @@ module.exports = {
 
         const currentCategoryIndex = settings.categories.findIndex(c => c.id === currentRound.category_id);
         if (currentCategoryIndex === -1 || currentCategoryIndex === settings.categories.length - 1) {
-            // Finished: save the results as an archive.
+            // Finished: save the results as an archive for the retrospective.
             settings.service.status = 'finished';
             settings.service.active_round_id = null;
             settings.service.finished_at = new Date().toISOString();

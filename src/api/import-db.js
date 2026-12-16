@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Saves an old database file (e.g. last year's settings.json) as an archive,
-// alongside the events saved since.
+// so it shows up in the retrospective.
 //
 //   npm run import-db -- 2025_db.json [--photos <folder>]... [--id <archive id>]
 //

@@ -487,6 +487,17 @@ h1 {
   word-break: break-all;
 }
 
+.file-button {
+  display: inline-block;
+  padding: 12px 24px;
+  border-radius: 8px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  cursor: pointer;
+}
+
+.file-button:hover { border-color: var(--primary-color); }
+
 /* ---------- Host panel ---------- */
 
 .host-panel .panel-section {

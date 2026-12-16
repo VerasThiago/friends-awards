@@ -6,6 +6,7 @@ import Home from './pages/Home';
 import AdminPanel from './pages/AdminPanel';
 import Voting from './pages/Voting';
 import Results from './pages/Results';
+import Retrospective from './pages/Retrospective';
 
 function App() {
   const [user, setUser] = useState(null);
@@ -34,7 +35,8 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (!loading) {
+    // The retrospective is open to everyone, signed up or not.
+    if (!loading && !window.location.pathname.startsWith('/retrospective')) {
       if (!user && (!service || service.status !== 'finished')) {
         navigate('/signup');
       } else if (window.location.pathname === '/signup') {
@@ -72,6 +74,8 @@ function App() {
         path="/results"
         element={(user || (service && service.status === 'finished')) ? <Results /> : <Navigate to="/" />}
       />
+      <Route path="/retrospective" element={<Retrospective />} />
+      <Route path="/retrospective/:archiveId" element={<Retrospective />} />
     </Routes>
   );
 }

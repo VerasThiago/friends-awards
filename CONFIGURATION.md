@@ -23,7 +23,7 @@ The host sets `name` and `description` in the Host Panel. `started_at` and `fini
 ### `status` Options
 - **`not_started`**: The initial state. In the Host Panel the host names the event, adds, reorders and removes categories, and can remove participants. "Start Awards" needs at least one category and three participants. Users see a "Waiting for the Host" message.
 - **`started`**: The awards ceremony is in progress. The `active_round_id` points to the current category being voted on. Users are directed to the Voting page.
-- **`finished`**: All categories have been voted on and completed. The results are archived (see below) and the app shows the results. **Start a New Event** in the Host Panel goes back to `not_started`: rounds are cleared, participants and categories are kept. (If an unfinished event is reset, it is first backed up to `src/api/backups/`.)
+- **`finished`**: All categories have been voted on and completed. The results are archived (see below) and the app offers the results and the retrospective. **Start a New Event** in the Host Panel goes back to `not_started`: rounds are cleared, participants and categories are kept. (If an unfinished event is reset, it is first backed up to `src/api/backups/`.)
 
 ## Participants Configuration (`participants`)
 
@@ -43,7 +43,7 @@ The `participants` array stores information about all users in the session.
 ### Key Fields
 - **`token`** *(string)*: Secret given to the participant's browser at sign-up and sent with every request (`X-Auth-Token` header). The server identifies users by it, so keep it private: `/api/status` and `/api/results` never return it, nor `ip`. A device without a token is recognised by `ip` and given the participant's token (participants created before tokens existed get one then).
 - **`is_admin`** *(boolean)*: Always `false` for new participants. The host is not a participant: it is whoever uses the app **on the computer running the server** (requests from `localhost`), so it never appears in this list. The host can't vote or be voted for, and its voting screen is a TV view (status and controls, no ballot).
-    - Databases from before the host role may have a participant with `is_admin: true`. That participant can still run the show from their own device, and is left out of voting and results, as before.
+    - Databases from before the host role may have a participant with `is_admin: true`. That participant can still run the show from their own device, and is left out of voting, results and the retrospective, as before.
 
 ## Rounds Configuration (`rounds`)
 
@@ -87,7 +87,7 @@ When an event finishes, it is saved to `src/api/archives/<date>_<event-name>/`:
 - `results.json`: the event's database (`service`, `participants`, `categories`, `rounds`) plus `id`, `archived_at` and `event_date`. Participants' `ip` and `token` are removed. Each `photo` is a path inside the archive (`photos/user-….jpeg`), or `null` when the photo file wasn't found.
 - `photos/`: copies of the participants' photos, so the archive keeps working after `uploads/` is cleared.
 
-If the host goes back a category and finishes again, the same archive is updated. `npm run import-db -- <file.json>` turns an older database into an archive.
+If the host goes back a category and finishes again, the same archive is updated. `npm run import-db -- <file.json>` turns an older database into an archive. The retrospective (`/retrospective`) lists archives and can also open any database file directly.
 
 ## Writing the database
 
