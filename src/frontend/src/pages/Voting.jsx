@@ -148,7 +148,7 @@ const Voting = ({ user }) => {
 
     const handleNext = async () => {
         try {
-            await nextRound(user.id);
+            await nextRound();
             if (activeRound && categories.length > 0) {
                 const currentIndex = categories.findIndex(c => c.id === activeRound.category_id);
                 if (currentIndex === categories.length - 1) {
@@ -163,7 +163,7 @@ const Voting = ({ user }) => {
 
     const handlePrev = async () => {
         try {
-            await prevRound(user.id);
+            await prevRound();
         } catch (err) {
             setError(err.message);
             setTimeout(() => setError(''), 3000);
@@ -173,7 +173,7 @@ const Voting = ({ user }) => {
     const handleVote = async (votedForId) => {
         if (!activeRound) return;
         try {
-            await vote(user.id, activeRound.id, votedForId);
+            await vote(activeRound.id, votedForId);
             setMyVote(votedForId);
             setMsg('Vote saved!');
             setTimeout(() => setMsg(''), 2000);
@@ -185,7 +185,7 @@ const Voting = ({ user }) => {
 
     const handleReveal = async () => {
         try {
-            await revealRound(user.id);
+            await revealRound();
         } catch (err) {
             setError(err.message);
             setTimeout(() => setError(''), 3000);
@@ -194,7 +194,7 @@ const Voting = ({ user }) => {
 
     const handleTieBreaker = async () => {
         try {
-            await startTieBreaker(user.id);
+            await startTieBreaker();
         } catch (err) {
             setError(err.message);
             setTimeout(() => setError(''), 3000);

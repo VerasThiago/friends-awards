@@ -10,7 +10,7 @@ const Home = ({ user, service, onStart }) => {
     const handleStart = async () => {
         setLoading(true);
         try {
-            await startService(user.id);
+            await startService();
             onStart(); // Refresh state
         } catch (err) {
             setError(err.message);

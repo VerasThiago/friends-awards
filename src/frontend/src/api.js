@@ -1,139 +1,68 @@
 const API_URL = '/api'; // Relative path for monolith
+const TOKEN_KEY = 'friends-awards-token';
 
-export const getStatus = async () => {
-    const response = await fetch(`${API_URL}/status`);
-    return response.json();
+// The server identifies each participant by the secret token it hands out at
+// sign-up. Keep it in this browser and send it with every request.
+const getToken = () => localStorage.getItem(TOKEN_KEY);
+const setToken = (token) => {
+    if (token) localStorage.setItem(TOKEN_KEY, token);
 };
 
-export const getResults = async () => {
-    const response = await fetch(`${API_URL}/results`);
-    return response.json();
-};
+const request = async (path, { method = 'GET', body, fallbackError = 'Request failed' } = {}) => {
+    const headers = {};
+    const token = getToken();
+    if (token) headers['X-Auth-Token'] = token;
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
 
-export const registerUser = async (name, photo) => {
-    const response = await fetch(`${API_URL}/register`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ name, photo }),
+    const response = await fetch(`${API_URL}${path}`, {
+        method,
+        headers,
+        body: body !== undefined ? JSON.stringify(body) : undefined,
     });
+    const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.error || 'Registration failed');
-    }
-    return response.json();
-};
-
-export const startService = async (userId, action = null) => {
-    const body = { userId };
-    if (action) body.action = action;
-
-    const response = await fetch(`${API_URL}/start`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(body),
-    });
-    if (!response.ok) {
-        const error = await response.json();
-        const err = new Error(error.error || 'Failed to start service');
-        if (error.code) err.code = error.code;
+        const err = new Error(data.error || fallbackError);
+        if (data.code) err.code = data.code;
         throw err;
     }
-    return response.json();
+    return data;
 };
 
-export const getCategories = async () => {
-    const response = await fetch(`${API_URL}/categories`);
-    return response.json();
+export const getStatus = async () => {
+    const data = await request('/status');
+    // The server sends a token when it recognised this device by its address
+    // instead (e.g. the browser storage was cleared).
+    setToken(data.token);
+    return data;
 };
 
-export const addCategory = async (userId, name, description) => {
-    const response = await fetch(`${API_URL}/categories`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ userId, name, description }),
-    });
-    if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.error || 'Failed to add category');
-    }
-    return response.json();
+export const getResults = () => request('/results');
+
+export const registerUser = async (name, photo) => {
+    const user = await request('/register', { method: 'POST', body: { name, photo }, fallbackError: 'Registration failed' });
+    setToken(user.token);
+    return user;
 };
 
-export const vote = async (voterId, roundId, votedForId) => {
-    const response = await fetch(`${API_URL}/vote`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ voterId, roundId, votedForId }),
-    });
-    if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.error || 'Vote failed');
-    }
-    return response.json();
-};
+export const startService = (action = null) =>
+    request('/start', { method: 'POST', body: action ? { action } : {}, fallbackError: 'Failed to start service' });
 
-export const revealRound = async (userId) => {
-    const response = await fetch(`${API_URL}/reveal`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ userId }),
-    });
-    if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.error || 'Reveal failed');
-    }
-    return response.json();
-};
+export const getCategories = () => request('/categories');
 
-export const startTieBreaker = async (userId) => {
-    const response = await fetch(`${API_URL}/tie-breaker`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId })
-    });
-    if (!response.ok) {
-        const data = await response.json();
-        throw new Error(data.error || 'Failed to start tie breaker');
-    }
-    return response.json();
-};
+export const addCategory = (name, description) =>
+    request('/categories', { method: 'POST', body: { name, description }, fallbackError: 'Failed to add category' });
 
-export const nextRound = async (userId) => {
-    const response = await fetch(`${API_URL}/next`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ userId }),
-    });
-    if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.error || 'Next round failed');
-    }
-    return response.json();
-};
+export const vote = (roundId, votedForId) =>
+    request('/vote', { method: 'POST', body: { roundId, votedForId }, fallbackError: 'Vote failed' });
 
-export const prevRound = async (userId) => {
-    const response = await fetch(`${API_URL}/prev`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ userId }),
-    });
-    if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.error || 'Previous round failed');
-    }
-    return response.json();
-};
+export const revealRound = () =>
+    request('/reveal', { method: 'POST', body: {}, fallbackError: 'Reveal failed' });
+
+export const startTieBreaker = () =>
+    request('/tie-breaker', { method: 'POST', body: {}, fallbackError: 'Failed to start tie breaker' });
+
+export const nextRound = () =>
+    request('/next', { method: 'POST', body: {}, fallbackError: 'Next round failed' });
+
+export const prevRound = () =>
+    request('/prev', { method: 'POST', body: {}, fallbackError: 'Previous round failed' });

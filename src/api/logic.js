@@ -1,7 +1,14 @@
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 
 const SETTINGS_FILE = path.join(__dirname, 'settings.json');
+const UPLOADS_DIR = path.join(__dirname, 'uploads');
+
+// uploads/ is git-ignored, so it doesn't exist in a fresh clone.
+fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+
+const ALLOWED_PHOTO_TYPES = { 'image/jpeg': 'jpeg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/heic': 'heic' };
 
 const readSettings = () => {
     try {
@@ -26,6 +33,19 @@ const writeSettings = (data) => {
 module.exports = {
     getSettings: () => readSettings(),
 
+    // Returns the participant's token, creating one for participants that
+    // signed up before tokens existed.
+    ensureToken: (participantId) => {
+        const settings = readSettings();
+        const participant = settings && settings.participants.find(p => p.id === participantId);
+        if (!participant) return null;
+        if (!participant.token) {
+            participant.token = crypto.randomBytes(24).toString('hex');
+            writeSettings(settings);
+        }
+        return participant.token;
+    },
+
     registerUser: (name, photo, ip) => {
         const settings = readSettings();
         if (!settings) throw new Error("Database error");
@@ -39,12 +59,11 @@ module.exports = {
             try {
                 // Expect photo to be base64 data URI
                 const matches = photo.match(/^data:([A-Za-z-+\/]+);base64,(.+)$/);
-                if (matches && matches.length === 3) {
-                    const type = matches[1];
+                const extension = matches && ALLOWED_PHOTO_TYPES[matches[1].toLowerCase()];
+                if (extension) {
                     const data = Buffer.from(matches[2], 'base64');
-                    const extension = type.split('/')[1];
                     const filename = `user-${Date.now()}.${extension}`;
-                    const uploadPath = path.join(__dirname, 'uploads', filename);
+                    const uploadPath = path.join(UPLOADS_DIR, filename);
 
                     fs.writeFileSync(uploadPath, data);
                     photoPath = `/uploads/${filename}`;
@@ -60,7 +79,8 @@ module.exports = {
             name,
             ip,
             photo: photoPath,
-            is_admin: false
+            is_admin: false,
+            token: crypto.randomBytes(24).toString('hex')
         };
 
         settings.participants.push(newParticipant);
@@ -139,6 +159,9 @@ module.exports = {
         const round = settings.rounds.find(r => r.id === roundId);
 
         if (!round) throw new Error("Round not found");
+        if (round.id !== settings.service.active_round_id) {
+            throw new Error("This round is not active");
+        }
         if (round.status !== 'voting' && round.status !== 'tie_breaker') {
             throw new Error("Voting is closed for this round");
         }
@@ -151,11 +174,14 @@ module.exports = {
         const voter = settings.participants.find(p => p.id === voterId);
         const votedFor = settings.participants.find(p => p.id === votedForId);
 
-        if (voter && voter.is_admin) {
+        if (!voter) throw new Error("Unknown voter");
+        if (!votedFor) throw new Error("Unknown participant");
+
+        if (voter.is_admin) {
             throw new Error("Admins cannot vote");
         }
 
-        if (votedFor && votedFor.is_admin) {
+        if (votedFor.is_admin) {
             throw new Error("Cannot vote for admin");
         }
 
@@ -194,8 +220,12 @@ module.exports = {
 
         const round = settings.rounds.find(r => r.id === settings.service.active_round_id);
         if (!round) throw new Error("No active round");
+        if (round.status !== 'voting' && round.status !== 'tie_breaker') {
+            throw new Error("This round has already been revealed");
+        }
 
         const votesToCount = round.status === 'tie_breaker' ? round.tie_break_votes : round.votes;
+        if (votesToCount.length === 0) throw new Error("No votes to reveal yet");
 
         // Calculate stats
         const stats = {};
@@ -263,9 +293,14 @@ module.exports = {
         }
 
         const currentRound = settings.rounds.find(r => r.id === settings.service.active_round_id);
-        if (currentRound) {
-            currentRound.status = 'completed';
+        if (!currentRound) throw new Error("No active round");
+        if (currentRound.status === 'voting' || currentRound.status === 'tie_breaker') {
+            throw new Error("Reveal this round before moving on");
         }
+        if (currentRound.result && currentRound.result.winnerId === 'draw') {
+            throw new Error("This round is a draw: start the tie breaker first");
+        }
+        currentRound.status = 'completed';
 
         // Find next category
         const currentCategoryIndex = settings.categories.findIndex(c => c.id === currentRound.category_id);

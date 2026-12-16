@@ -20,7 +20,7 @@ const Results = () => {
 
                 results.rounds.forEach(round => {
                     // Count Wins
-                    if (round.result && round.result.winnerId) {
+                    if (round.result && round.result.winnerId && round.result.winnerId !== 'draw') {
                         winCounts[round.result.winnerId] = (winCounts[round.result.winnerId] || 0) + 1;
                     }
 
