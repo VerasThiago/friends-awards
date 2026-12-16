@@ -30,11 +30,13 @@ The `participants` array stores information about all users in the session.
   "name": "User Name",
   "ip": "192.168.1.10",
   "photo": "/uploads/user-1763931255233.jpeg",
-  "is_admin": false
+  "is_admin": false,
+  "token": "3f9c…"
 }
 ```
 
 ### Key Fields
+- **`token`** *(string)*: Secret given to the participant's browser at sign-up and sent with every request (`X-Auth-Token` header). The server identifies users by it, so keep it private: `/api/status` and `/api/results` never return it, nor `ip`. A device without a token is recognised by `ip` and given the participant's token (participants created before tokens existed get one then).
 - **`is_admin`** *(boolean)*:
     - If `true`, the user is a manager of the game.
     - **Non-participating**: Admins cannot vote and cannot be voted for.

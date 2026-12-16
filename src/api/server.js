@@ -15,24 +15,60 @@ app.use(bodyParser.json({ limit: '50mb' })); // Increase limit for images
 app.use(express.static(path.join(__dirname, '../frontend/dist')));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
+// Identity
+// Each participant gets a secret token at sign-up; the browser keeps it and
+// sends it in the X-Auth-Token header. The client IP is only a fallback that
+// lets a device that lost its token (or a participant from before tokens
+// existed) recover its session. X-Forwarded-For is ignored: there is no proxy
+// in front of this server, and any client can set that header.
+const getClientIp = (req) => {
+    let ip = req.socket.remoteAddress || '';
+    if (ip.startsWith('::ffff:')) ip = ip.slice(7);
+    if (ip === '::1') ip = '127.0.0.1';
+    return ip;
+};
+
+const findByToken = (settings, req) => {
+    const token = req.get('x-auth-token');
+    if (!token) return null;
+    return settings.participants.find(p => p.token && p.token === token) || null;
+};
+
+// Fields everyone may see about a participant (no IP, no token).
+const publicParticipant = ({ id, name, photo, is_admin }) => ({ id, name, photo, is_admin });
+
+// Rejects the request unless it carries a valid token; sets req.user.
+const requireUser = (req, res, next) => {
+    const settings = logic.getSettings();
+    if (!settings) return res.status(500).json({ error: "Failed to load settings" });
+    const user = findByToken(settings, req);
+    if (!user) return res.status(401).json({ error: "Not signed in" });
+    req.user = user;
+    next();
+};
+
 // API Endpoints
 app.get('/api/status', (req, res) => {
     const settings = logic.getSettings();
     if (!settings) return res.status(500).json({ error: "Failed to load settings" });
 
-    let ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
-    if (ip === '::1') ip = '127.0.0.1';
-
-    const participant = settings.participants.find(p => p.ip === ip);
+    let participant = findByToken(settings, req);
+    let token;
+    if (!participant) {
+        // Session recovery by IP. Participants created before tokens existed
+        // get one here.
+        participant = settings.participants.find(p => p.ip === getClientIp(req)) || null;
+        if (participant) token = logic.ensureToken(participant.id);
+    }
 
     const activeRound = settings.rounds.find(r => r.id === settings.service.active_round_id);
 
     res.json({
         service: settings.service,
         activeRound: activeRound || null,
-        participants: settings.participants,
-        user: participant || null,
-        ip
+        participants: settings.participants.map(publicParticipant),
+        user: participant ? publicParticipant(participant) : null,
+        ...(token ? { token } : {})
     });
 });
 
@@ -43,7 +79,7 @@ app.get('/api/results', (req, res) => {
     res.json({
         categories: settings.categories,
         rounds: settings.rounds,
-        participants: settings.participants
+        participants: settings.participants.map(publicParticipant)
     });
 });
 
@@ -51,21 +87,18 @@ app.post('/api/register', (req, res) => {
     const { name, photo } = req.body;
     if (!name) return res.status(400).json({ error: "Name is required" });
 
-    let ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
-    if (ip === '::1') ip = '127.0.0.1';
-
     try {
-        const user = logic.registerUser(name, photo, ip);
-        res.json(user);
+        const user = logic.registerUser(name, photo, getClientIp(req));
+        res.json({ ...publicParticipant(user), token: user.token });
     } catch (err) {
         res.status(400).json({ error: err.message });
     }
 });
 
-app.post('/api/start', (req, res) => {
-    const { userId, action } = req.body;
+app.post('/api/start', requireUser, (req, res) => {
+    const { action } = req.body;
     try {
-        const service = logic.startService(userId, action);
+        const service = logic.startService(req.user.id, action);
         res.json({ success: true, service });
     } catch (err) {
         if (err.message === 'EXISTING_ROUNDS') {
@@ -80,60 +113,56 @@ app.get('/api/categories', (req, res) => {
     res.json(settings.categories);
 });
 
-app.post('/api/categories', (req, res) => {
-    const { userId, name, description } = req.body;
+app.post('/api/categories', requireUser, (req, res) => {
+    const { name, description } = req.body;
     try {
-        const category = logic.addCategory(userId, name, description);
+        const category = logic.addCategory(req.user.id, name, description);
         res.json(category);
     } catch (err) {
         res.status(403).json({ error: err.message });
     }
 });
 
-app.post('/api/vote', (req, res) => {
-    const { voterId, roundId, votedForId } = req.body;
+app.post('/api/vote', requireUser, (req, res) => {
+    const { roundId, votedForId } = req.body;
     try {
-        logic.vote(voterId, roundId, votedForId);
+        logic.vote(req.user.id, roundId, votedForId);
         res.json({ success: true });
     } catch (err) {
         res.status(400).json({ error: err.message });
     }
 });
 
-app.post('/api/reveal', (req, res) => {
-    const { userId } = req.body;
+app.post('/api/reveal', requireUser, (req, res) => {
     try {
-        const round = logic.revealRound(userId);
+        const round = logic.revealRound(req.user.id);
         res.json(round);
     } catch (err) {
         res.status(400).json({ error: err.message });
     }
 });
 
-app.post('/api/tie-breaker', (req, res) => {
-    const { userId } = req.body;
+app.post('/api/tie-breaker', requireUser, (req, res) => {
     try {
-        const round = logic.startTieBreaker(userId);
+        const round = logic.startTieBreaker(req.user.id);
         res.json(round);
     } catch (err) {
         res.status(400).json({ error: err.message });
     }
 });
 
-app.post('/api/next', (req, res) => {
-    const { userId } = req.body;
+app.post('/api/next', requireUser, (req, res) => {
     try {
-        const service = logic.nextRound(userId);
+        const service = logic.nextRound(req.user.id);
         res.json(service);
     } catch (err) {
         res.status(400).json({ error: err.message });
     }
 });
 
-app.post('/api/prev', (req, res) => {
-    const { userId } = req.body;
+app.post('/api/prev', requireUser, (req, res) => {
     try {
-        const service = logic.prevRound(userId);
+        const service = logic.prevRound(req.user.id);
         res.json(service);
     } catch (err) {
         res.status(400).json({ error: err.message });

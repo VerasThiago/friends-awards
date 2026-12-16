@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { getCategories, addCategory, startService, revealRound, nextRound, prevRound, getStatus } from '../api';
+import { getCategories, addCategory, startService, revealRound, nextRound, prevRound, startTieBreaker, getStatus } from '../api';
 import { useNavigate } from 'react-router-dom';
 
 const AdminPanel = ({ user, service, onUpdate }) => {
@@ -33,7 +33,7 @@ const AdminPanel = ({ user, service, onUpdate }) => {
     const handleAddCategory = async (e) => {
         e.preventDefault();
         try {
-            await addCategory(user.id, newCatName, newCatDesc);
+            await addCategory(newCatName, newCatDesc);
             setNewCatName('');
             setNewCatDesc('');
             loadData();
@@ -44,7 +44,7 @@ const AdminPanel = ({ user, service, onUpdate }) => {
 
     const handleStart = async (action = null) => {
         try {
-            await startService(user.id, action);
+            await startService(action);
             setShowConflictDialog(false);
             onUpdate();
             navigate('/voting');
@@ -59,7 +59,7 @@ const AdminPanel = ({ user, service, onUpdate }) => {
 
     const handleReveal = async () => {
         try {
-            await revealRound(user.id);
+            await revealRound();
             loadData();
         } catch (err) {
             setError(err.message);
@@ -68,7 +68,16 @@ const AdminPanel = ({ user, service, onUpdate }) => {
 
     const handleNext = async () => {
         try {
-            await nextRound(user.id);
+            await nextRound();
+            loadData();
+        } catch (err) {
+            setError(err.message);
+        }
+    };
+
+    const handleTieBreaker = async () => {
+        try {
+            await startTieBreaker();
             loadData();
         } catch (err) {
             setError(err.message);
@@ -77,7 +86,7 @@ const AdminPanel = ({ user, service, onUpdate }) => {
 
     const handlePrev = async () => {
         try {
-            await prevRound(user.id);
+            await prevRound();
             loadData();
         } catch (err) {
             setError(err.message);
@@ -161,8 +170,9 @@ const AdminPanel = ({ user, service, onUpdate }) => {
                                 {(() => {
                                     const isTieBreaker = activeRound.status === 'tie_breaker';
                                     const voteCount = isTieBreaker ? activeRound.tie_break_votes.length : activeRound.votes.length;
-                                    const totalVoters = participants.length;
-                                    const allVoted = voteCount === totalVoters;
+                                    // Admins don't vote, so they don't count as voters.
+                                    const totalVoters = participants.filter(p => !p.is_admin).length;
+                                    const allVoted = totalVoters > 0 && voteCount >= totalVoters;
 
                                     return (
                                         <>
@@ -180,7 +190,16 @@ const AdminPanel = ({ user, service, onUpdate }) => {
                             </div>
                         )}
 
-                        {(activeRound.status === 'revealing' || activeRound.status === 'completed') && (
+                        {activeRound.status === 'revealing' && activeRound.result?.winnerId === 'draw' && (
+                            <>
+                                <p>It's a draw! Run a tie breaker between the tied participants.</p>
+                                <button onClick={handleTieBreaker} style={{ background: 'rgba(255, 77, 77, 0.3)' }}>
+                                    Start Tie Breaker Round
+                                </button>
+                            </>
+                        )}
+
+                        {(activeRound.status === 'completed' || (activeRound.status === 'revealing' && activeRound.result?.winnerId !== 'draw')) && (
                             <button onClick={handleNext} style={{ background: 'rgba(0, 210, 255, 0.2)' }}>
                                 Next Category
                             </button>
@@ -194,6 +213,8 @@ const AdminPanel = ({ user, service, onUpdate }) => {
                         )}
                     </div>
                 )}
+
+                {service.status !== 'not_started' && error && <p style={{ color: '#ff4d4d' }}>{error}</p>}
 
                 {service.status === 'finished' && (
                     <div>
