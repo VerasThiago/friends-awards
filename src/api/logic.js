@@ -5,20 +5,34 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { UPLOADS_DIR, writeJsonAtomic, saveArchive } = require('./archive');
 
 const SETTINGS_FILE = path.join(__dirname, 'settings.json');
-const UPLOADS_DIR = path.join(__dirname, 'uploads');
+const BACKUPS_DIR = path.join(__dirname, 'backups');
 
 // uploads/ is git-ignored, so it doesn't exist in a fresh clone.
 fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 
 const ALLOWED_PHOTO_TYPES = { 'image/jpeg': 'jpeg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/heic': 'heic' };
 
+const EMPTY_DB = {
+    service: { name: 'Friends Awards', description: '', status: 'not_started', active_round_id: null },
+    participants: [],
+    categories: [],
+    rounds: [],
+};
+
 const readSettings = () => {
     try {
-        const data = fs.readFileSync(SETTINGS_FILE, 'utf8');
-        return JSON.parse(data);
+        const data = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8'));
+        // Fill in anything an older or hand-made file lacks.
+        return {
+            ...EMPTY_DB,
+            ...data,
+            service: { ...EMPTY_DB.service, ...data.service },
+        };
     } catch (err) {
+        if (err.code === 'ENOENT') return structuredClone(EMPTY_DB);
         console.error("Error reading settings:", err);
         return null;
     }
@@ -26,7 +40,7 @@ const readSettings = () => {
 
 const writeSettings = (data) => {
     try {
-        fs.writeFileSync(SETTINGS_FILE, JSON.stringify(data, null, 2));
+        writeJsonAtomic(SETTINGS_FILE, data);
         return true;
     } catch (err) {
         console.error("Error writing settings:", err);
@@ -38,6 +52,13 @@ const load = () => {
     const settings = readSettings();
     if (!settings) throw new Error("Database error");
     return settings;
+};
+
+const backup = (settings) => {
+    fs.mkdirSync(BACKUPS_DIR, { recursive: true });
+    const file = path.join(BACKUPS_DIR, `settings_backup_${Date.now()}.json`);
+    writeJsonAtomic(file, settings);
+    return file;
 };
 
 const requireSetupPhase = (settings) => {
@@ -179,10 +200,7 @@ module.exports = {
                 throw new Error("EXISTING_ROUNDS");
             }
 
-            if (action === 'backup') {
-                const backupFile = path.join(__dirname, `settings_backup_${Date.now()}.json`);
-                fs.writeFileSync(backupFile, JSON.stringify(settings, null, 2));
-            }
+            if (action === 'backup') backup(settings);
 
             if (action === 'backup' || action === 'overwrite') {
                 settings.rounds = [];
@@ -203,7 +221,26 @@ module.exports = {
         settings.rounds.push(round);
         settings.service.status = 'started';
         settings.service.active_round_id = round.id;
+        settings.service.started_at = new Date().toISOString();
+        delete settings.service.finished_at;
+        delete settings.service.archive_id;
 
+        writeSettings(settings);
+        return settings.service;
+    },
+
+    // Ends the current event and gets ready for a new one: votes are cleared,
+    // participants and categories are kept. A finished event is already
+    // archived; an unfinished one is backed up first.
+    newEvent: () => {
+        const settings = load();
+        if (settings.service.status !== 'finished' && settings.rounds.length > 0) backup(settings);
+        settings.rounds = [];
+        settings.service.status = 'not_started';
+        settings.service.active_round_id = null;
+        delete settings.service.started_at;
+        delete settings.service.finished_at;
+        delete settings.service.archive_id;
         writeSettings(settings);
         return settings.service;
     },
@@ -335,9 +372,19 @@ module.exports = {
 
         const currentCategoryIndex = settings.categories.findIndex(c => c.id === currentRound.category_id);
         if (currentCategoryIndex === -1 || currentCategoryIndex === settings.categories.length - 1) {
-            // Finished
+            // Finished: save the results as an archive.
             settings.service.status = 'finished';
             settings.service.active_round_id = null;
+            settings.service.finished_at = new Date().toISOString();
+            try {
+                const { id, missingPhotos } = saveArchive(settings, { id: settings.service.archive_id });
+                settings.service.archive_id = id;
+                console.log(`Results archived in src/api/archives/${id}`);
+                if (missingPhotos.length) console.warn(`Photos not found for: ${missingPhotos.join(', ')}`);
+            } catch (err) {
+                // Never block the end of the show on this; the live database still has everything.
+                console.error("Failed to archive the results:", err);
+            }
         } else {
             const nextCategory = settings.categories[currentCategoryIndex + 1];
 

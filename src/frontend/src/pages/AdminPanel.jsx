@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
     getCategories, addCategory, removeCategory, moveCategory, removeParticipant, setEventDetails,
-    startService, revealRound, nextRound, prevRound, startTieBreaker, getStatus
+    startService, revealRound, nextRound, prevRound, startTieBreaker, newEvent, getStatus
 } from '../api';
 import { useNavigate } from 'react-router-dom';
 import Avatar from '../components/Avatar';
@@ -17,6 +17,7 @@ const AdminPanel = ({ user, service, joinUrl, onUpdate }) => {
     const [activeRound, setActiveRound] = useState(null);
     const [participants, setParticipants] = useState([]);
     const [showConflictDialog, setShowConflictDialog] = useState(false);
+    const [confirmNewEvent, setConfirmNewEvent] = useState(false);
     const navigate = useNavigate();
 
     const loadData = useCallback(async () => {
@@ -84,6 +85,10 @@ const AdminPanel = ({ user, service, joinUrl, onUpdate }) => {
                 setError(err.message);
             }
         }
+    };
+
+    const handleNewEvent = async () => {
+        if (await run(newEvent)) setConfirmNewEvent(false);
     };
 
     const isSetup = service.status === 'not_started';
@@ -269,9 +274,30 @@ const AdminPanel = ({ user, service, joinUrl, onUpdate }) => {
                 {service.status === 'finished' && (
                     <div>
                         <h2>Awards Finished! 🏆</h2>
-                        <button onClick={() => run(prevRound)} style={{ background: 'rgba(255, 255, 255, 0.1)' }}>
-                            Previous Category
-                        </button>
+                        {service.archive_id ? (
+                            <p className="muted">Results saved in <code>src/api/archives/{service.archive_id}</code></p>
+                        ) : (
+                            <p className="error-text">The results couldn't be archived. Check the server log.</p>
+                        )}
+                        <div className="button-row">
+                            <button onClick={() => run(prevRound)} style={{ background: 'rgba(255, 255, 255, 0.1)' }}>
+                                Previous Category
+                            </button>
+                            <button onClick={() => setConfirmNewEvent(true)}>Start a New Event</button>
+                        </div>
+                    </div>
+                )}
+
+                {confirmNewEvent && (
+                    <div className="modal-backdrop">
+                        <div className="card" style={{ maxWidth: '420px', textAlign: 'center' }}>
+                            <h3>Start a New Event?</h3>
+                            <p>This event's results are saved in the archive. The votes are cleared; the participants and categories stay, so you can edit them.</p>
+                            <div className="button-row">
+                                <button onClick={handleNewEvent} style={{ background: 'rgba(0, 255, 0, 0.2)' }}>Start a New Event</button>
+                                <button onClick={() => setConfirmNewEvent(false)}>Cancel</button>
+                            </div>
+                        </div>
                     </div>
                 )}
             </div>
