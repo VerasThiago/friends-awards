@@ -4,6 +4,7 @@ import { getArchive, getArchives } from '../api';
 import { buildRetrospective } from '../retrospective/buildRetrospective';
 import Slide from '../retrospective/Slides';
 import '../retrospective/retrospective.css';
+import Icon from '../theme/Icon';
 
 // Plays the retrospective: auto-advances, and can be driven with the keyboard
 // (→ / ← / space / F for fullscreen / Esc) or by clicking (left third = back).
@@ -62,12 +63,12 @@ const Player = ({ retro, onExit }) => {
             </div>
 
             <div className="retro-controls" onClick={(e) => e.stopPropagation()}>
-                <button onClick={() => go(-1)} disabled={index === 0} title="Previous (←)">⏮</button>
-                <button onClick={() => setPaused(p => !p)} title="Pause / play (space)">{paused ? '▶' : '⏸'}</button>
-                <button onClick={() => go(1)} disabled={index === last} title="Next (→)">⏭</button>
+                <button onClick={() => go(-1)} disabled={index === 0} title="Previous (←)" aria-label="Previous"><Icon name="left" size={18} /></button>
+                <button onClick={() => setPaused(p => !p)} title="Pause / play (space)" aria-label={paused ? 'Play' : 'Pause'}><Icon name={paused ? 'play' : 'pause'} size={18} /></button>
+                <button onClick={() => go(1)} disabled={index === last} title="Next (→)" aria-label="Next"><Icon name="right" size={18} /></button>
                 <span className="retro-counter-text">{index + 1} / {retro.slides.length}</span>
-                <button onClick={toggleFullscreen} title="Fullscreen (F)">⛶</button>
-                <button onClick={onExit} title="Exit (Esc)">✕</button>
+                <button onClick={toggleFullscreen} title="Fullscreen (F)" aria-label="Fullscreen"><Icon name="expand" size={18} /></button>
+                <button onClick={onExit} title="Exit (Esc)" aria-label="Exit"><Icon name="close" size={18} /></button>
             </div>
         </div>
     );
@@ -131,8 +132,9 @@ const Retrospective = () => {
 
     return (
         <div className="card animate-fade-in retro-chooser">
-            <h1>Retrospective 🎬</h1>
-            <p>Relive a past awards night as a slideshow made for the TV.</p>
+            <div className="rc-status-icon" style={{ margin: '0 auto' }}><Icon name="film" size={28} stroke={1.5} /></div>
+            <h1>Retrospective</h1>
+            <p>Relive a past awards night as a show made for the TV.</p>
 
             {(loadError || (retro && retro.error)) && <p className="error-text">{loadError || retro.error}</p>}
             {archiveId && !archiveDb && !loadError && <p>Loading...</p>}
@@ -149,10 +151,13 @@ const Retrospective = () => {
                         </p>
                     ) : (
                         <div className="retro-archive-list">
-                            {archives.map(a => (
-                                <button key={a.id} className="retro-archive" onClick={() => navigate(`/retrospective/${a.id}`)}>
-                                    <strong>{a.name}</strong>
-                                    <span>{formatDate(a.event_date)} · {a.participants} friends · {a.categories} awards</span>
+                            {archives.map((a, i) => (
+                                <button key={a.id} className="retro-archive" style={{ animationDelay: `${i * 0.08}s` }} onClick={() => navigate(`/retrospective/${a.id}`)}>
+                                    <Icon name="film" size={22} />
+                                    <div>
+                                        <strong>{a.name}</strong>
+                                        <span>{formatDate(a.event_date)} · {a.participants} friends · {a.categories} awards</span>
+                                    </div>
                                 </button>
                             ))}
                         </div>
@@ -161,14 +166,14 @@ const Retrospective = () => {
                     <h3>Or open a database file</h3>
                     <p className="muted">Any Friends Awards <code>settings.json</code> or archive. Photos that can't be found show initials.</p>
                     <label className="file-button">
-                        📂 Choose a .json file
+                        <Icon name="folder" size={18} /> Choose a .json file
                         <input type="file" accept=".json,application/json" onChange={openFile} hidden />
                     </label>
                 </>
             )}
 
             <div style={{ marginTop: '2rem' }}>
-                <button onClick={() => navigate(archiveId ? '/retrospective' : '/')}>Back</button>
+                <button onClick={() => navigate(archiveId ? '/retrospective' : '/')}><Icon name="left" size={18} /> Back</button>
             </div>
         </div>
     );

@@ -1,50 +1,30 @@
 import React, { useEffect, useState } from 'react';
 import Avatar from '../components/Avatar';
-
-// Counts from 0 up to `to` over `ms`, after `delay`.
-const CountUp = ({ to, ms = 1600, delay = 0 }) => {
-    const [value, setValue] = useState(0);
-    useEffect(() => {
-        let frame;
-        let start;
-        const tick = (now) => {
-            if (start === undefined) start = now + delay;
-            const t = Math.min(1, Math.max(0, (now - start) / ms));
-            setValue(Math.round(to * (1 - Math.pow(1 - t, 3))));
-            if (t < 1) frame = requestAnimationFrame(tick);
-        };
-        frame = requestAnimationFrame(tick);
-        return () => cancelAnimationFrame(frame);
-    }, [to, ms, delay]);
-    return <>{value}</>;
-};
+import Icon from '../theme/Icon';
+import { CountUp, Envelope, GoldConfetti, LetterDrop, Marquee, Sunburst } from '../theme/Decor';
 
 const formatDate = (date) =>
     date ? date.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }) : '';
 
-const Confetti = ({ count = 26 }) => (
-    <div className="retro-confetti" aria-hidden="true">
-        {Array.from({ length: count }, (_, i) => (
-            <span
-                key={i}
-                style={{
-                    left: `${(i * 37) % 100}%`,
-                    background: `hsl(${(i * 47) % 360} 90% 60%)`,
-                    animationDelay: `${3.4 + (i % 7) * 0.12}s`,
-                    '--drift': `${((i * 53) % 120) - 60}px`,
-                    '--spin': `${(i * 97) % 720}deg`,
-                }}
-            />
-        ))}
-    </div>
-);
+// Turns true after `ms`, to open the envelope on cue.
+const useCue = (ms) => {
+    const [on, setOn] = useState(false);
+    useEffect(() => {
+        const timer = setTimeout(() => setOn(true), ms);
+        return () => clearTimeout(timer);
+    }, [ms]);
+    return on;
+};
 
 const IntroSlide = ({ retro }) => (
     <div className="retro-slide retro-intro">
+        <Sunburst />
         <div className="retro-kicker retro-in" style={{ animationDelay: '0.2s' }}>A look back at</div>
-        <h1 className="retro-title retro-in" style={{ animationDelay: '0.6s' }}>{retro.name}</h1>
-        {retro.date && <div className="retro-date retro-in" style={{ animationDelay: '1.1s' }}>{formatDate(retro.date)}</div>}
-        {retro.description && <p className="retro-in" style={{ animationDelay: '1.4s' }}>{retro.description}</p>}
+        <Marquee className="retro-pop" style={{ animationDelay: '0.4s' }}>
+            <h1 className="retro-title retro-zoom" style={{ animationDelay: '0.7s' }}>{retro.name}</h1>
+            {retro.date && <div className="retro-date retro-in" style={{ animationDelay: '1.2s' }}>{formatDate(retro.date)}</div>}
+        </Marquee>
+        {retro.description && <p className="retro-in" style={{ animationDelay: '1.4s', fontSize: '1.2rem' }}>{retro.description}</p>}
         <div className="retro-counters">
             {[
                 ['friends', retro.totals.people],
@@ -62,11 +42,12 @@ const IntroSlide = ({ retro }) => (
 
 const CastSlide = ({ retro }) => (
     <div className="retro-slide">
-        <h2 className="retro-heading retro-in">Starring</h2>
+        <div className="retro-kicker retro-in">On the red carpet tonight</div>
+        <h2 className="retro-heading retro-in" style={{ animationDelay: '0.15s' }}>Starring</h2>
         <div className="retro-cast">
             {retro.people.map((p, i) => (
                 <div key={p.id} className="retro-cast-member retro-pop" style={{ animationDelay: `${0.4 + i * 0.12}s` }}>
-                    <Avatar person={p} size={retro.people.length > 16 ? 72 : 96} />
+                    <Avatar person={p} size={retro.people.length > 16 ? 72 : 96} className="rc-ring-gold" />
                     <div className="retro-cast-name">{p.name}</div>
                 </div>
             ))}
@@ -78,6 +59,7 @@ const AwardSlide = ({ slide, total }) => {
     const { award, number } = slide;
     const top = award.ranking.slice(0, 5);
     const max = Math.max(1, ...top.map(r => r.votes));
+    const envelopeOpen = useCue(2900);
     return (
         <div className="retro-slide retro-award">
             <div className="retro-kicker retro-in">Award {number} of {total}</div>
@@ -90,7 +72,7 @@ const AwardSlide = ({ slide, total }) => {
                 <div className="retro-bars">
                     {top.map((r, i) => (
                         <div key={r.person.id} className="retro-bar-row retro-in" style={{ animationDelay: `${0.7 + i * 0.15}s` }}>
-                            <Avatar person={r.person} size={40} />
+                            <Avatar person={r.person} size={42} className="rc-ring" />
                             <div className="retro-bar-name">{r.person.name}</div>
                             <div className="retro-bar-track">
                                 <div
@@ -105,17 +87,26 @@ const AwardSlide = ({ slide, total }) => {
                 </div>
 
                 {award.winner && (
-                    <div className="retro-winner">
-                        <Confetti />
-                        <div className="retro-winner-label">🏆 And the award goes to</div>
-                        <Avatar person={award.winner} size={190} className="retro-winner-photo" />
-                        <div className="retro-winner-name">{award.winner.name}</div>
-                        <div className="retro-winner-votes">
-                            {award.tieBreak
-                                ? <>🤝 Won the tie-breaker ({award.tieBreakVotes} of {award.tieBreakTotal})</>
-                                : <>{award.winnerVotes} of {award.totalVotes} votes</>}
+                    <>
+                        <div className="retro-envelope">
+                            <Envelope open={envelopeOpen}><Icon name="star" size={30} stroke={1.4} /></Envelope>
                         </div>
-                    </div>
+                        <div className="retro-winner">
+                            <div className="retro-spot" />
+                            <GoldConfetti delay={3.6} />
+                            <div className="retro-winner-label"><Icon name="trophy" size={22} /> And the award goes to</div>
+                            <div className="retro-winner-portrait">
+                                <div className="rc-rays" />
+                                <Avatar person={award.winner} size={190} className="retro-winner-photo rc-ring-gold" />
+                            </div>
+                            <div className="retro-winner-name"><LetterDrop text={award.winner.name} delay={4.3} step={0.06} /></div>
+                            <div className="retro-winner-votes">
+                                {award.tieBreak
+                                    ? <>Won the tie-breaker ({award.tieBreakVotes} of {award.tieBreakTotal})</>
+                                    : <>{award.winnerVotes} of {award.totalVotes} votes</>}
+                            </div>
+                        </div>
+                    </>
                 )}
             </div>
         </div>
@@ -124,7 +115,9 @@ const AwardSlide = ({ slide, total }) => {
 
 const SectionSlide = ({ slide }) => (
     <div className="retro-slide">
-        <h1 className="retro-title retro-zoom">{slide.title}</h1>
+        <Sunburst />
+        <div className="retro-badge retro-pop" style={{ width: 84, height: 84 }}><Icon name="sparkle" size={40} stroke={1.6} /></div>
+        <h1 className="retro-title retro-zoom" style={{ animationDelay: '0.3s' }}>{slide.title}</h1>
     </div>
 );
 
@@ -133,8 +126,8 @@ const HighlightSlide = ({ slide }) => {
     const size = highlight.people.length > 4 ? 90 : highlight.people.length > 1 ? 130 : 200;
     return (
         <div className="retro-slide retro-highlight">
-            <div className="retro-emoji retro-pop">{highlight.emoji}</div>
-            <h2 className="retro-heading retro-in" style={{ animationDelay: '0.3s' }}>{highlight.title}</h2>
+            <div className="retro-badge retro-pop"><Icon name={highlight.icon} size={52} stroke={1.5} /></div>
+            <h2 className="retro-heading retro-in" style={{ animationDelay: '0.3s', marginTop: '0.6em' }}>{highlight.title}</h2>
             <div className="retro-highlight-people">
                 {highlight.people.map((p, i) => (
                     <div key={`${p.id}-${i}`} className="retro-pop" style={{ animationDelay: `${0.9 + i * 0.2}s` }}>
@@ -150,45 +143,67 @@ const HighlightSlide = ({ slide }) => {
     );
 };
 
-const LeaderboardSlide = ({ retro }) => {
-    const rows = retro.leaderboard.slice(0, 15);
-    const maxAwards = Math.max(1, ...rows.map(r => r.awards));
+const scoreLine = (r) => `${r.awards} award${r.awards === 1 ? '' : 's'} · ${r.votes} votes`;
+
+// The podium for the top three, then a plaque for everyone else.
+const HallOfFameSlide = ({ retro }) => {
+    const [first, second, third] = retro.leaderboard;
+    const rest = retro.leaderboard.slice(3, 15);
+    // Left to right: second, first, third; each rises in its own time.
+    const podium = [
+        second && { r: second, place: 2, metal: 'is-silver', size: 78, delay: 1.2 },
+        first && { r: first, place: 1, metal: 'is-gold', size: 96, delay: 2.4 },
+        third && { r: third, place: 3, metal: 'is-bronze', size: 72, delay: 0.4 },
+    ].filter(Boolean);
     return (
         <div className="retro-slide">
-            <h2 className="retro-heading retro-in">Final Standings</h2>
-            <div className="retro-leaderboard">
-                {rows.map((r, i) => (
-                    <div key={r.person.id} className="retro-lb-row retro-in" style={{ animationDelay: `${0.4 + (rows.length - 1 - i) * 0.25}s` }}>
-                        <div className="retro-lb-rank">{i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : i + 1}</div>
-                        <Avatar person={r.person} size={38} />
-                        <div className="retro-lb-name">{r.person.name}</div>
-                        <div className="retro-bar-track">
-                            <div
-                                className="retro-bar-fill"
-                                style={{ '--w': `${(r.awards / maxAwards) * 100}%`, animationDelay: `${0.6 + (rows.length - 1 - i) * 0.25}s` }}
-                            />
+            <div className="retro-kicker retro-in">Final standings</div>
+            <h2 className="retro-heading retro-in" style={{ animationDelay: '0.15s', margin: '0 0 0.4em' }}>Hall of Fame</h2>
+            <div className="retro-hall">
+                <div className="retro-podium">
+                    {podium.map(({ r, place, metal, size, delay }) => (
+                        <div key={r.person.id} className="retro-podium-place">
+                            <div className="retro-pop" style={{ animationDelay: `${delay + 0.7}s` }}>
+                                <Avatar person={r.person} size={size} className={place === 1 ? 'retro-glow' : 'rc-ring-gold'} />
+                            </div>
+                            <div className="retro-podium-name retro-in" style={{ animationDelay: `${delay + 0.9}s` }}>{r.person.name}</div>
+                            <div className="retro-podium-line retro-in" style={{ animationDelay: `${delay + 1}s` }}>{scoreLine(r)}</div>
+                            <div className={`retro-podium-step ${metal}`} style={{ animationDelay: `${delay}s` }}>{place}</div>
                         </div>
-                        <div className="retro-lb-score">{r.awards} 🏆 · {r.votes} votes</div>
+                    ))}
+                </div>
+                {rest.length > 0 && (
+                    <div className="retro-plaques">
+                        {rest.map((r, i) => (
+                            <div key={r.person.id} className="retro-plaque retro-in" style={{ animationDelay: `${3.6 + i * 0.12}s` }}>
+                                <div className="retro-plaque-rank">{i + 4}</div>
+                                <Avatar person={r.person} size={30} className="rc-ring" />
+                                <div className="retro-plaque-name">{r.person.name}</div>
+                                <div className="retro-plaque-line">{scoreLine(r)}</div>
+                            </div>
+                        ))}
                     </div>
-                ))}
+                )}
             </div>
+            {first && <GoldConfetti delay={3.1} count={40} />}
         </div>
     );
 };
 
 const ThanksSlide = ({ retro, onReplay, onExit }) => (
     <div className="retro-slide">
-        <h1 className="retro-title retro-in">Thank You for Playing!</h1>
-        <p className="retro-in" style={{ animationDelay: '0.4s' }}>See you at the next one 🥂</p>
+        <Sunburst />
+        <h1 className="retro-title retro-in">Thank You for Coming!</h1>
+        <p className="retro-in" style={{ animationDelay: '0.4s', fontSize: '1.2rem' }}>See you on the red carpet next year.</p>
         <div className="retro-cast retro-cast-small">
             {retro.people.map((p, i) => (
                 <div key={p.id} className="retro-cast-member retro-pop" style={{ animationDelay: `${0.8 + i * 0.08}s` }}>
-                    <Avatar person={p} size={64} />
+                    <Avatar person={p} size={64} className="rc-ring-gold" />
                 </div>
             ))}
         </div>
         <div className="button-row retro-in" style={{ animationDelay: '2s' }}>
-            <button onClick={(e) => { e.stopPropagation(); onReplay(); }}>↺ Watch Again</button>
+            <button className="rc-btn-gold" onClick={(e) => { e.stopPropagation(); onReplay(); }}><Icon name="replay" size={18} /> Watch Again</button>
             <button onClick={(e) => { e.stopPropagation(); onExit(); }}>Exit</button>
         </div>
     </div>
@@ -201,7 +216,7 @@ const Slide = ({ retro, slide, onReplay, onExit }) => {
         case 'award': return <AwardSlide slide={slide} total={retro.awards.length} />;
         case 'section': return <SectionSlide slide={slide} />;
         case 'highlight': return <HighlightSlide slide={slide} />;
-        case 'leaderboard': return <LeaderboardSlide retro={retro} />;
+        case 'leaderboard': return <HallOfFameSlide retro={retro} />;
         default: return <ThanksSlide retro={retro} onReplay={onReplay} onExit={onExit} />;
     }
 };

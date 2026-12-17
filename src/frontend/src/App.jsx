@@ -7,6 +7,7 @@ import AdminPanel from './pages/AdminPanel';
 import Voting from './pages/Voting';
 import Results from './pages/Results';
 import Retrospective from './pages/Retrospective';
+import { Backdrop, Curtains } from './theme/Decor';
 
 function App() {
   const [user, setUser] = useState(null);
@@ -45,13 +46,25 @@ function App() {
     }
   }, [user, loading, navigate]);
 
-  if (loading) {
-    return <div className="card">Loading...</div>;
-  }
+  return (
+    <>
+      <Backdrop />
+      <Curtains />
+      {loading ? <Loading /> : <AppRoutes user={user} service={service} joinUrl={joinUrl} setUser={setUser} fetchStatus={fetchStatus} />}
+    </>
+  );
+}
 
+const Loading = () => (
+  <div className="rc-status" style={{ marginTop: '30vh' }}>
+    <div className="rc-kicker">Tonight's show is about to begin<span className="rc-dots"><span>.</span><span>.</span><span>.</span></span></div>
+  </div>
+);
+
+function AppRoutes({ user, service, joinUrl, setUser, fetchStatus }) {
   return (
     <Routes>
-      <Route path="/signup" element={<SignUp onLogin={setUser} />} />
+      <Route path="/signup" element={<SignUp onLogin={setUser} service={service} />} />
       <Route
         path="/"
         element={

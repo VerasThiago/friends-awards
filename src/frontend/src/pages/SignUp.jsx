@@ -1,99 +1,95 @@
 import React, { useState } from 'react';
 import { registerUser } from '../api';
 import { useNavigate } from 'react-router-dom';
+import Icon from '../theme/Icon';
+import { Flashes, RedCarpet, Sunburst, Valance } from '../theme/Decor';
 
-const SignUp = ({ onLogin }) => {
+const SignUp = ({ onLogin, service }) => {
     const [name, setName] = useState('');
-    const [photo, setPhoto] = useState(''); // Optional for now
+    const [photo, setPhoto] = useState('');
     const [error, setError] = useState('');
+    const [arriving, setArriving] = useState(false);
     const navigate = useNavigate();
 
     const handleSubmit = async (e) => {
         e.preventDefault();
         if (!photo) {
-            setError('Please upload a profile photo to continue.');
+            setError('Add your photo for the press pass first.');
             return;
         }
+        setArriving(true);
         try {
             const user = await registerUser(name, photo);
             onLogin(user);
             navigate('/');
         } catch (err) {
             setError(err.message);
+            setArriving(false);
         }
     };
 
+    const onPhoto = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onloadend = () => {
+            setPhoto(reader.result);
+            setError('');
+        };
+        reader.readAsDataURL(file);
+    };
+
     return (
-        <div className="card animate-fade-in">
-            <h1>Join the Awards</h1>
-            <p>Enter your name to participate.</p>
-            {error && <p style={{ color: '#ff4d4d' }}>{error}</p>}
+        <div className="rc-join">
+            <Valance />
+            <div className="rc-join-head">
+                <Sunburst />
+                <div className="rc-kicker rc-rise" style={{ animationDelay: '0.5s' }}>You're invited to</div>
+                <h1 className="rc-zoom" style={{ animationDelay: '0.7s' }}>{service?.name || 'Friends Awards'}</h1>
+                <div className="rc-join-sub rc-rise" style={{ animationDelay: '1s' }}>Walk the red carpet</div>
+            </div>
+
             <form onSubmit={handleSubmit}>
+                <label className="rc-presspass" htmlFor="photo-upload" title="Choose your photo">
+                    <span className="rc-presspass-clip" />
+                    <div className="rc-presspass-photo">
+                        {photo ? (
+                            <img key={photo} src={photo} alt="Your photo" />
+                        ) : (
+                            <>
+                                <Icon name="camera" size={34} stroke={1.4} />
+                                Add your photo
+                            </>
+                        )}
+                    </div>
+                    <div className="rc-presspass-label">PRESS PASS</div>
+                    {photo && <Flashes key={photo} />}
+                </label>
                 <input
-                    type="text"
-                    placeholder="Your Name"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    required
+                    type="file"
+                    id="photo-upload"
+                    accept="image/*"
+                    capture="user"
+                    hidden
+                    onChange={onPhoto}
                 />
-                <div style={{ margin: '1rem 0', textAlign: 'center' }}>
-                    <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: 'bold' }}>Profile Photo (Required)</label>
 
+                <div className="rc-rise" style={{ animationDelay: '1.4s' }}>
                     <input
-                        type="file"
-                        id="photo-upload"
-                        accept="image/*"
-                        capture="user"
-                        style={{ display: 'none' }}
-                        onChange={(e) => {
-                            const file = e.target.files[0];
-                            if (file) {
-                                const reader = new FileReader();
-                                reader.onloadend = () => {
-                                    setPhoto(reader.result);
-                                };
-                                reader.readAsDataURL(file);
-                            }
-                        }}
+                        type="text"
+                        placeholder="Your name, as it goes on the ballot"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        required
                     />
-
-                    <label
-                        htmlFor="photo-upload"
-                        style={{
-                            display: 'inline-block',
-                            padding: '12px 24px',
-                            background: 'rgba(255, 255, 255, 0.1)',
-                            border: '1px solid rgba(255, 255, 255, 0.3)',
-                            borderRadius: '8px',
-                            cursor: 'pointer',
-                            fontSize: '1rem',
-                            transition: 'background 0.2s',
-                            width: '100%',
-                            boxSizing: 'border-box'
-                        }}
-                        onMouseOver={(e) => e.currentTarget.style.background = 'rgba(255, 255, 255, 0.2)'}
-                        onMouseOut={(e) => e.currentTarget.style.background = 'rgba(255, 255, 255, 0.1)'}
-                    >
-                        {photo ? '📸 Change Photo' : '📸 Choose Photo'}
-                    </label>
-
-                    {photo && (
-                        <div style={{ marginTop: '1rem', display: 'flex', justifyContent: 'center' }}>
-                            <div style={{
-                                width: '120px',
-                                height: '120px',
-                                borderRadius: '50%',
-                                overflow: 'hidden',
-                                border: '4px solid var(--primary-color)',
-                                boxShadow: '0 0 15px rgba(0, 210, 255, 0.3)'
-                            }}>
-                                <img src={photo} alt="Preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                            </div>
-                        </div>
-                    )}
+                    {error && <p className="error-text" role="alert">{error}</p>}
+                    <button type="submit" className="rc-btn-gold rc-btn-big rc-btn-wide" disabled={arriving}>
+                        {arriving ? 'Arriving…' : <>Arrive <Icon name="arrow" size={18} stroke={2.2} /></>}
+                    </button>
                 </div>
-                <button type="submit">Enter</button>
             </form>
+
+            <RedCarpet />
         </div>
     );
 };
