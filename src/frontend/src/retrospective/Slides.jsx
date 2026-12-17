@@ -143,7 +143,7 @@ const HighlightSlide = ({ slide }) => {
     );
 };
 
-const scoreLine = (r) => `${r.awards} award${r.awards === 1 ? '' : 's'} · ${r.votes} votes`;
+const scoreLine = (r) => `${r.awards} award${r.awards === 1 ? '' : 's'} · ${r.votes} vote${r.votes === 1 ? '' : 's'}`;
 
 // The podium for the top three, then a plaque for everyone else.
 const HallOfFameSlide = ({ retro }) => {

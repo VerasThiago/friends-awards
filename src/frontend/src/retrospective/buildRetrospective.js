@@ -103,7 +103,7 @@ export const buildRetrospective = (db) => {
         highlights.push({
             icon: 'star', title: 'Most Voted Overall',
             people: mostVotes.people.map(s => s.person),
-            line: `${mostVotes.value} votes across the night`,
+            line: `${mostVotes.value} vote${mostVotes.value === 1 ? '' : 's'} across the night`,
         });
     }
     const landslide = [...decided].filter(a => !a.tieBreak).sort((a, b) => b.share - a.share)[0];
@@ -135,7 +135,7 @@ export const buildRetrospective = (db) => {
         highlights.push({
             icon: 'medal', title: 'So Close, Every Time',
             people: almost.people.map(s => s.person),
-            line: `${almost.value} votes and no trophy... yet`,
+            line: `${almost.value} vote${almost.value === 1 ? '' : 's'} and no trophy... yet`,
         });
     }
 

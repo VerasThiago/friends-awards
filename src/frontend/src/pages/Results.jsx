@@ -83,14 +83,14 @@ const Results = () => {
                         <div className="rc-highlight-title"><Icon name="crown" size={18} /> Biggest Winner</div>
                         <Avatar person={data.stats.biggestWinner} size={110} className="rc-ring-gold" />
                         <div className="rc-highlight-name">{data.stats.biggestWinner.name}</div>
-                        <div className="rc-highlight-value"><CountUp to={data.stats.biggestWinner.count} delay={1400} /> awards</div>
+                        <div className="rc-highlight-value"><CountUp to={data.stats.biggestWinner.count} delay={1400} /> {data.stats.biggestWinner.count === 1 ? 'award' : 'awards'}</div>
                     </div>
                     {data.stats.mostVoted && (
                         <div className="rc-highlight" style={{ animationDelay: '1.2s' }}>
                             <div className="rc-highlight-title"><Icon name="star" size={18} /> Most Voted</div>
                             <Avatar person={data.stats.mostVoted} size={110} className="rc-ring-gold" />
                             <div className="rc-highlight-name">{data.stats.mostVoted.name}</div>
-                            <div className="rc-highlight-value"><CountUp to={data.stats.mostVoted.count} delay={1600} /> votes</div>
+                            <div className="rc-highlight-value"><CountUp to={data.stats.mostVoted.count} delay={1600} /> {data.stats.mostVoted.count === 1 ? 'vote' : 'votes'}</div>
                         </div>
                     )}
                 </div>
