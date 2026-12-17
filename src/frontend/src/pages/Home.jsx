@@ -1,73 +1,94 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import Avatar from '../components/Avatar';
+import Icon from '../theme/Icon';
+import { Marquee, Valance } from '../theme/Decor';
+
+const Dots = () => <span className="rc-dots"><span>.</span><span>.</span><span>.</span></span>;
+
+const Status = ({ icon, title, children }) => (
+    <div className="rc-status">
+        <div className="rc-status-icon"><Icon name={icon} size={28} stroke={1.5} /></div>
+        <h2>{title}</h2>
+        {children}
+    </div>
+);
 
 const Home = ({ user, service, joinUrl }) => {
     const navigate = useNavigate();
     const isHost = user && user.is_admin;
 
     return (
-        <div className="card animate-fade-in">
-            <h1>{service.name}</h1>
-            {isHost ? (
-                <p>This computer is the <strong>host</strong>: it runs the show on the TV and doesn't vote.</p>
-            ) : user ? (
-                <p>Welcome, <strong>{user.name}</strong>!</p>
-            ) : (
-                <p>Welcome, Guest!</p>
+        <div className="rc-home">
+            <Valance />
+            <div className="rc-kicker rc-rise" style={{ animationDelay: '0.3s' }}>
+                {isHost ? 'Host · this computer runs the show' : 'Tonight'}
+            </div>
+            <Marquee className="rc-pop" style={{ animationDelay: '0.5s' }}>
+                <h1>{service.name}</h1>
+                {service.description && <p className="rc-plate-desc">{service.description}</p>}
+            </Marquee>
+
+            {user && !isHost && (
+                <div className="rc-guest">
+                    <Avatar person={user} size={64} className="rc-ring-gold" />
+                    <div>
+                        <div className="rc-kicker">On the guest list</div>
+                        <div className="rc-guest-name">{user.name}</div>
+                    </div>
+                </div>
             )}
 
             {isHost && joinUrl && service.status !== 'finished' && (
                 <div className="join-box">
-                    Friends join from their phones (same Wi-Fi) at
+                    <div className="rc-ticket-label"><Icon name="ticket" size={16} /> GUEST ENTRANCE · SAME WI-FI</div>
                     <div className="join-url">{joinUrl}</div>
                 </div>
             )}
 
             {service.status === 'finished' ? (
-                <div>
-                    <h2>The Awards are Over!</h2>
-                    <p>Check out the winners!</p>
+                <Status icon="trophy" title="That's a wrap!">
+                    <p>Every envelope has been opened.</p>
                     <div className="button-row">
-                        <button
-                            onClick={() => navigate('/results')}
-                            style={{ background: 'linear-gradient(45deg, #ff00cc, #3333ff)', border: 'none' }}
-                        >
-                            View Results 🏆
+                        <button className="rc-btn-gold" onClick={() => navigate('/results')}>
+                            <Icon name="trophy" size={18} /> Hall of Fame
                         </button>
                         {service.archive_id && (
-                            <button onClick={() => navigate(`/retrospective/${service.archive_id}`)}>
-                                Play the Retrospective 🎬
+                            <button className="rc-btn-velvet" onClick={() => navigate(`/retrospective/${service.archive_id}`)}>
+                                <Icon name="film" size={18} /> Play the Retrospective
                             </button>
                         )}
-                        {isHost && <button onClick={() => navigate('/admin')}>Host Panel</button>}
+                        {isHost && <button onClick={() => navigate('/admin')}><Icon name="gear" size={18} /> Host Panel</button>}
                     </div>
-                </div>
+                </Status>
             ) : service.status === 'started' ? (
-                <div>
-                    <h2>Voting is Open!</h2>
+                <Status icon="envelope" title="The envelopes are open">
                     {isHost ? (
                         <div className="button-row">
-                            <button onClick={() => navigate('/voting')}>Show the Round on the TV</button>
-                            <button onClick={() => navigate('/admin')}>Host Panel</button>
+                            <button className="rc-btn-gold rc-pulse" onClick={() => navigate('/voting')}>
+                                <Icon name="tv" size={18} /> Show the Stage
+                            </button>
+                            <button onClick={() => navigate('/admin')}><Icon name="gear" size={18} /> Host Panel</button>
                         </div>
                     ) : (
                         <>
-                            <p>Go cast your votes!</p>
-                            <button onClick={() => navigate('/voting')}>Go to Voting</button>
+                            <p>The nominees are waiting for your vote.</p>
+                            <button className="rc-btn-gold rc-btn-big rc-pulse" onClick={() => navigate('/voting')}>
+                                Cast your vote <Icon name="arrow" size={18} stroke={2.2} />
+                            </button>
                         </>
                     )}
-                </div>
+                </Status>
             ) : (
-                <div>
-                    <p>The awards haven't started yet.</p>
+                <Status icon="clapper" title={<>The show starts soon<Dots /></>}>
                     {isHost ? (
-                        <button onClick={() => navigate('/admin')}>Set Up the Awards</button>
-                    ) : (
-                        <button disabled style={{ opacity: 0.5, cursor: 'not-allowed' }}>
-                            Waiting for the Host to Start
+                        <button className="rc-btn-gold rc-btn-big" onClick={() => navigate('/admin')}>
+                            <Icon name="gear" size={18} /> Set Up the Awards
                         </button>
+                    ) : (
+                        <p>Grab a drink. The host will raise the curtain any minute.</p>
                     )}
-                </div>
+                </Status>
             )}
         </div>
     );

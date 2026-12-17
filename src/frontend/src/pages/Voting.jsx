@@ -1,6 +1,177 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { getCategories, vote, getStatus, revealRound, nextRound, prevRound, startTieBreaker } from '../api';
 import { useNavigate } from 'react-router-dom';
+import Avatar from '../components/Avatar';
+import Icon from '../theme/Icon';
+import { CountUp, Envelope, GoldConfetti, LetterDrop, Marquee, Sunburst } from '../theme/Decor';
+
+// The reveal, step by step (ms from the moment the host opens the envelope).
+const ENVELOPE_OPENS = 1900;
+const REEL_STARTS = 3000;
+const REEL_SPIN = 5200;
+const RESULT_SHOWN = REEL_STARTS + REEL_SPIN + 700;
+
+const CARD_WIDTH = 160; // .rc-reel-card: 150px wide + 5px margin each side
+const WINNER_INDEX = 45;
+
+// ---------- Pieces ----------
+
+const CategoryPlate = ({ category, number, total, isTieBreaker }) => (
+    <Marquee className="rc-plate" key={`${category?.id}-${isTieBreaker}`}>
+        <div className="rc-kicker">
+            {isTieBreaker ? <span className="rc-tag"><Icon name="handshake" size={14} /> Tie-breaker</span> : <>Category {number} of {total}</>}
+        </div>
+        <h1>{category ? category.name : '…'}</h1>
+        {category?.description && <p className="rc-plate-desc">{category.description}</p>}
+    </Marquee>
+);
+
+const Ballot = ({ candidates, myVote, onVote }) => (
+    <>
+        <div className="rc-nominees-title rc-rise" style={{ animationDelay: '0.3s' }}>The nominees are</div>
+        <div className={`rc-ballot ${myVote ? 'has-pick' : ''}`}>
+            {candidates.map((p, i) => {
+                const picked = myVote === p.id;
+                return (
+                    <button
+                        key={p.id}
+                        className={`rc-nominee ${picked ? 'is-picked' : ''}`}
+                        style={{ animationDelay: `${0.45 + i * 0.07}s` }}
+                        onClick={() => onVote(p.id)}
+                        aria-pressed={picked}
+                    >
+                        <Avatar person={p} size={76} className={picked ? 'rc-ring-gold' : 'rc-ring'} />
+                        <div className="rc-nominee-name">{p.name}</div>
+                        {picked && <div className="rc-seal" key={`seal-${p.id}`}><Icon name="check" size={22} stroke={3} /></div>}
+                    </button>
+                );
+            })}
+        </div>
+        {myVote && (
+            <div className="rc-sealed-bar" key={myVote}>
+                <div className="rc-mini-envelope" />
+                <div>
+                    <strong>Your vote is sealed</strong>
+                    <span>Changed your mind? Tap someone else before the envelope opens.</span>
+                </div>
+            </div>
+        )}
+    </>
+);
+
+const HostBoard = ({ voteCount, totalVoters, onReveal }) => {
+    const allIn = totalVoters > 0 && voteCount >= totalVoters;
+    return (
+        <div className="rc-board">
+            <div className="rc-kicker" style={{ color: 'var(--gold-pale)' }}>Ballots in</div>
+            <div className="rc-bulbs" role="img" aria-label={`${voteCount} of ${totalVoters} ballots in`}>
+                {Array.from({ length: totalVoters }, (_, i) => (
+                    <div key={`${i}-${i < voteCount}`} className={`rc-bulb ${i < voteCount ? 'is-lit' : ''}`} />
+                ))}
+            </div>
+            <div className="rc-count">{voteCount} <small>of {totalVoters}</small></div>
+            <p className="muted">{allIn ? 'Everyone has voted. The envelope is ready.' : 'Votes stay secret until the envelope opens.'}</p>
+            <button className={`rc-btn-gold rc-btn-big ${allIn ? 'rc-pulse' : ''}`} onClick={onReveal} disabled={!allIn}>
+                <Icon name="envelope" size={20} /> Open the envelope
+            </button>
+        </div>
+    );
+};
+
+const RevealSequence = ({ phase, items, transform, transition }) => (
+    <div className="rc-reveal">
+        <div className="rc-reveal-kicker"><LetterDrop text="And the award goes to" step={0.04} /></div>
+        {phase !== 'reel' ? (
+            <div className={`rc-envelope-stage ${phase === 'envelope' ? 'is-trembling' : ''}`}>
+                <Envelope open={phase === 'open'}>
+                    <Icon name="star" size={34} stroke={1.4} />
+                </Envelope>
+            </div>
+        ) : (
+            <div className="rc-reel">
+                <div className="rc-reel-frame" />
+                <div
+                    className="rc-reel-track"
+                    style={{ transform: `translateX(calc(50% - ${CARD_WIDTH / 2}px + ${transform}px))`, transition }}
+                >
+                    {items.map(item => (
+                        <div key={item.uniqueId} className="rc-reel-card">
+                            <Avatar person={item} size={84} className="rc-ring" />
+                            <div>{item.name}</div>
+                        </div>
+                    ))}
+                </div>
+            </div>
+        )}
+    </div>
+);
+
+const WinnerReveal = ({ round, participants }) => {
+    const winner = participants.find(p => p.id === round.result.winnerId) || { id: round.result.winnerId, name: 'Unknown' };
+    const stats = Object.entries(round.result.stats || {})
+        .map(([id, count]) => ({ person: participants.find(p => p.id === id) || { id, name: 'Unknown' }, count }))
+        .sort((a, b) => b.count - a.count);
+    const total = stats.reduce((sum, r) => sum + r.count, 0);
+    const max = Math.max(1, ...stats.map(r => r.count));
+    const winnerVotes = (round.result.stats || {})[winner.id] || 0;
+
+    return (
+        <div className="rc-winner">
+            <div className="rc-spot" />
+            <GoldConfetti delay={0.5} />
+            <div className="rc-reveal-kicker rc-rise">And the award goes to</div>
+            <div className="rc-winner-portrait">
+                <div className="rc-rays" />
+                <Avatar person={winner} size={220} className="rc-ring-gold" />
+            </div>
+            <div className="rc-winner-name"><LetterDrop text={winner.name} delay={0.9} step={0.06} /></div>
+            <div className="rc-winner-votes">
+                <CountUp to={winnerVotes} delay={1600} ms={900} /> of {total} votes
+            </div>
+
+            <div className="rc-breakdown">
+                <h3>The count</h3>
+                {stats.map((r, i) => (
+                    <div key={r.person.id} className="rc-bar-row">
+                        <Avatar person={r.person} size={30} />
+                        <div className="rc-bar-name">{r.person.name}</div>
+                        <div className="rc-bar-track">
+                            <div className="rc-bar-fill" style={{ '--w': `${(r.count / max) * 100}%`, animationDelay: `${2.3 + i * 0.12}s` }} />
+                        </div>
+                        <div className="rc-bar-votes">{r.count}</div>
+                    </div>
+                ))}
+            </div>
+        </div>
+    );
+};
+
+const DrawReveal = ({ round, participants, isHost, onTieBreaker }) => (
+    <div className="rc-winner">
+        <div className="rc-spot" />
+        <div className="rc-status-icon rc-pop" style={{ margin: '1.6rem auto 0' }}><Icon name="handshake" size={30} stroke={1.5} /></div>
+        <div className="rc-winner-name" style={{ fontSize: 'clamp(2rem, 7vw, 3.6rem)' }}><LetterDrop text="It's a tie!" delay={0.3} /></div>
+        <p className="rc-rise" style={{ animationDelay: '0.8s' }}>Too close to call. The tied nominees go to a tie-breaker.</p>
+        <div className="rc-draw-people">
+            {round.tie_break_participants.map((id, i) => {
+                const p = participants.find(part => part.id === id) || { id, name: 'Unknown' };
+                return (
+                    <div key={id} style={{ animationDelay: `${1 + i * 0.18}s` }}>
+                        <Avatar person={p} size={96} className="rc-ring-gold" />
+                        <div>{p.name}</div>
+                    </div>
+                );
+            })}
+        </div>
+        {isHost && (
+            <button className="rc-btn-velvet rc-btn-big rc-pulse" onClick={onTieBreaker}>
+                <Icon name="handshake" size={20} /> Start the tie-breaker
+            </button>
+        )}
+    </div>
+);
+
+// ---------- The page ----------
 
 const Voting = ({ user }) => {
     const [categories, setCategories] = useState([]);
@@ -8,28 +179,66 @@ const Voting = ({ user }) => {
     const [participants, setParticipants] = useState([]);
     const [myVote, setMyVote] = useState(null);
     const [error, setError] = useState('');
-    const [msg, setMsg] = useState('');
-    const [revealingName, setRevealingName] = useState(null); // For animation
     const [showResult, setShowResult] = useState(false);
-    const [rouletteItems, setRouletteItems] = useState([]);
-    const [rouletteTransform, setRouletteTransform] = useState(0);
-    const [rouletteTransition, setRouletteTransition] = useState('none');
+    const [revealPhase, setRevealPhase] = useState(null); // 'envelope' | 'open' | 'reel'
+    const [reelItems, setReelItems] = useState([]);
+    const [reelTransform, setReelTransform] = useState(0);
+    const [reelTransition, setReelTransition] = useState('none');
     const navigate = useNavigate();
 
-    // Track previous status to trigger animation only once per round/status change
+    // Track the previous status so each animation plays once per change.
     const prevStatusRef = useRef(null);
     const prevRoundIdRef = useRef(null);
+    const timersRef = useRef([]);
 
-    useEffect(() => {
-        loadInitialData();
-        const interval = setInterval(pollStatus, 2000);
-        return () => clearInterval(interval);
-    }, []);
+    const later = (fn, ms) => timersRef.current.push(setTimeout(fn, ms));
+    const clearTimers = () => {
+        timersRef.current.forEach(clearTimeout);
+        timersRef.current = [];
+    };
 
-    const loadInitialData = async () => {
-        const cats = await getCategories();
-        setCategories(cats);
-        pollStatus();
+    const flashError = (message) => {
+        setError(message);
+        setTimeout(() => setError(''), 3500);
+    };
+
+    const startRevealAnimation = (round, allParticipants) => {
+        clearTimers();
+        setShowResult(false);
+        const winnerId = round.result.winnerId;
+        const candidates = allParticipants.filter(p => !p.is_admin);
+        const winner = winnerId === 'draw'
+            ? { id: 'draw', name: 'A tie!' }
+            : allParticipants.find(p => p.id === winnerId);
+
+        if (!winner || candidates.length === 0) {
+            setShowResult(true);
+            return;
+        }
+
+        // The film reel: random nominees, with the winner where it stops.
+        const items = Array.from({ length: 50 }, (_, i) => {
+            if (i === WINNER_INDEX) return { ...winner, uniqueId: `winner-${i}` };
+            const p = candidates[Math.floor(Math.random() * candidates.length)];
+            return { ...p, uniqueId: `${p.id}-${i}` };
+        });
+        setReelItems(items);
+        setReelTransition('none');
+        setReelTransform(0);
+
+        setRevealPhase('envelope');
+        later(() => setRevealPhase('open'), ENVELOPE_OPENS);
+        later(() => setRevealPhase('reel'), REEL_STARTS);
+        later(() => {
+            // Land near, not exactly on, the middle of the winner's frame.
+            const offset = Math.floor(Math.random() * 70) - 35;
+            setReelTransition(`transform ${REEL_SPIN}ms cubic-bezier(0.1, 0, 0.2, 1)`);
+            setReelTransform(-WINNER_INDEX * CARD_WIDTH + offset);
+        }, REEL_STARTS + 120);
+        later(() => {
+            setRevealPhase(null);
+            setShowResult(true);
+        }, RESULT_SHOWN);
     };
 
     const pollStatus = async () => {
@@ -43,130 +252,70 @@ const Voting = ({ user }) => {
                 return;
             }
 
-            // Check for state changes
             if (round.id !== prevRoundIdRef.current) {
-                // New round started
+                // A new round started.
+                clearTimers();
                 setMyVote(null);
                 setShowResult(false);
-                setRevealingName(null);
+                setRevealPhase(null);
                 prevRoundIdRef.current = round.id;
+                // Forget the last round's status, or a round that is already
+                // revealing when we first see it would never animate.
+                prevStatusRef.current = null;
             }
 
             if (round.status !== prevStatusRef.current) {
-                if (round.status === 'revealing' && prevStatusRef.current !== 'revealing') {
-                    // Trigger animation
+                if (round.status === 'revealing') {
                     startRevealAnimation(round, status.participants);
                 } else if (round.status === 'completed') {
+                    clearTimers();
+                    setRevealPhase(null);
                     setShowResult(true);
                 } else if (round.status === 'tie_breaker') {
+                    clearTimers();
+                    setRevealPhase(null);
                     setShowResult(false);
-                    setMyVote(null); // Clear previous vote for tie breaker
+                    setMyVote(null); // A fresh ballot for the tie-breaker.
                 }
                 prevStatusRef.current = round.status;
             }
 
             setActiveRound(round);
-
-            // Check if I already voted in this round/status
-            // Ideally backend tells us, but we can infer or just rely on local state for UI feedback
-            // For now, local state 'myVote' is simple.
         } catch (err) {
-            console.error("Polling error", err);
+            console.error('Polling error', err);
         }
     };
 
-    const startRevealAnimation = (round, allParticipants) => {
-        setShowResult(false);
-        const winnerId = round.result.winnerId;
+    useEffect(() => {
+        const first = setTimeout(async () => {
+            setCategories(await getCategories());
+            pollStatus();
+        }, 0);
+        const interval = setInterval(pollStatus, 2000);
+        return () => {
+            clearTimeout(first);
+            clearInterval(interval);
+            clearTimers();
+        };
+        // pollStatus only uses setters and refs, so it never goes stale.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
-        let winner;
-        if (winnerId === 'draw') {
-            winner = {
-                id: 'draw',
-                name: 'DRAW',
-                photo: 'https://api.dicebear.com/7.x/initials/svg?seed=DRAW&backgroundColor=000000', // Or a specific draw icon
-                isDraw: true
-            };
-        } else {
-            winner = allParticipants.find(p => p.id === winnerId);
+    const run = async (action) => {
+        try {
+            await action();
+        } catch (err) {
+            flashError(err.message);
         }
-
-        if (!winner) {
-            console.error("Winner not found in participants!", winnerId, allParticipants);
-            setShowResult(true); // Fallback to showing result immediately
-            return;
-        }
-
-        // Generate roulette items
-        const cardWidth = 160; // 150px width + 10px margin
-        const numRepeats = 50; // Enough to scroll for a while
-        const winnerIndex = 45; // Landing position (towards the end)
-
-        // Filter out admins for the roulette animation
-        const rouletteCandidates = allParticipants.filter(p => !p.is_admin);
-
-        const items = [];
-        for (let i = 0; i < numRepeats; i++) {
-            if (i === winnerIndex) {
-                items.push({ ...winner, isWinner: true, uniqueId: `winner-${i}` });
-            } else {
-                const randomParticipant = rouletteCandidates[Math.floor(Math.random() * rouletteCandidates.length)];
-                items.push({ ...randomParticipant, isWinner: false, uniqueId: `${randomParticipant.id}-${i}` });
-            }
-        }
-        setRouletteItems(items);
-
-        // Reset position
-        setRouletteTransition('none');
-        setRouletteTransform(0);
-
-        // Start animation after a brief delay to ensure render
-        setTimeout(() => {
-            // Calculate target position
-            // Center of container is at 50% width.
-            // We want the center of the winner card to be at the center of the container.
-            // Container width is dynamic, but let's assume centered pointer.
-            // transform = - (winnerIndex * cardWidth) + (containerWidth / 2) - (cardWidth / 2)
-            // Actually simpler: just shift left by winnerIndex * cardWidth and adjust for centering.
-            // Let's rely on fixed card width logic.
-
-            // Random offset within the card to make it look natural (not always dead center)
-            // Card width is 150px (border-box), so center is 75px.
-            // +/- 35px keeps it well within the card boundaries.
-            const randomOffset = Math.floor(Math.random() * 70) - 35;
-            const targetPosition = -1 * (winnerIndex * cardWidth) + randomOffset;
-
-            setRouletteTransition('transform 6s cubic-bezier(0.1, 0, 0.2, 1)'); // Ease out cubic for "spin" effect
-            setRouletteTransform(targetPosition);
-        }, 100);
-
-        // Show result after animation
-        setTimeout(() => {
-            setShowResult(true);
-        }, 7000); // 6s animation + 1s buffer
     };
 
     const handleNext = async () => {
         try {
             await nextRound();
-            if (activeRound && categories.length > 0) {
-                const currentIndex = categories.findIndex(c => c.id === activeRound.category_id);
-                if (currentIndex === categories.length - 1) {
-                    navigate('/');
-                }
-            }
+            const index = categories.findIndex(c => c.id === activeRound?.category_id);
+            if (index === categories.length - 1) navigate('/');
         } catch (err) {
-            setError(err.message);
-            setTimeout(() => setError(''), 3000);
-        }
-    };
-
-    const handlePrev = async () => {
-        try {
-            await prevRound();
-        } catch (err) {
-            setError(err.message);
-            setTimeout(() => setError(''), 3000);
+            flashError(err.message);
         }
     };
 
@@ -175,257 +324,79 @@ const Voting = ({ user }) => {
         try {
             await vote(activeRound.id, votedForId);
             setMyVote(votedForId);
-            setMsg('Vote saved!');
-            setTimeout(() => setMsg(''), 2000);
         } catch (err) {
-            setError(err.message);
-            setTimeout(() => setError(''), 3000);
-        }
-    };
-
-    const handleReveal = async () => {
-        try {
-            await revealRound();
-        } catch (err) {
-            setError(err.message);
-            setTimeout(() => setError(''), 3000);
-        }
-    };
-
-    const handleTieBreaker = async () => {
-        try {
-            await startTieBreaker();
-        } catch (err) {
-            setError(err.message);
-            setTimeout(() => setError(''), 3000);
+            flashError(err.message);
         }
     };
 
     if (!activeRound) {
         return (
-            <div className="card animate-fade-in">
-                <h1>Voting Closed</h1>
-                <p>Waiting for the next round...</p>
+            <div className="rc-home">
+                <div className="rc-status">
+                    <div className="rc-status-icon"><Icon name="clapper" size={28} stroke={1.5} /></div>
+                    <h2>Intermission</h2>
+                    <p>Waiting for the next category…</p>
+                </div>
             </div>
         );
     }
 
-    const currentCategory = categories.find(c => c.id === activeRound.category_id);
+    const isHost = user.is_admin;
+    const index = categories.findIndex(c => c.id === activeRound.category_id);
+    const category = categories[index];
     const isTieBreaker = activeRound.status === 'tie_breaker';
+    const isVoting = activeRound.status === 'voting' || isTieBreaker;
+    const isDraw = activeRound.result?.winnerId === 'draw';
+    const isLast = index === categories.length - 1;
 
-    // Filter participants
     const candidates = participants.filter(p => {
-        if (p.id === user.id) return false; // Cannot vote for self
-        if (p.is_admin) return false; // Cannot vote for admin
-        if (isTieBreaker) {
-            return activeRound.tie_break_participants.includes(p.id);
-        }
+        if (p.id === user.id || p.is_admin) return false; // Nobody votes for themselves or the host.
+        if (isTieBreaker) return activeRound.tie_break_participants.includes(p.id);
         return true;
     });
 
-    // Check who hasn't voted yet (simple estimation based on vote count vs participant count)
-    // Backend doesn't send who voted, so we can't show names of missing voters easily without updating backend.
-    // Plan said "Show missing participants", but I missed adding that to backend response.
-    // I'll skip that for now or just show count.
     const voteCount = isTieBreaker ? activeRound.tie_break_votes.length : activeRound.votes.length;
     const totalVoters = participants.filter(p => !p.is_admin).length;
+    const canGoNext = activeRound.status === 'completed' || (activeRound.status === 'revealing' && showResult && !isDraw);
 
     return (
-        <div className="card animate-fade-in" style={{ paddingBottom: '80px' }}>
-            <h1>{currentCategory ? currentCategory.name : 'Loading...'}</h1>
-            <p>{currentCategory?.description}</p>
+        <div className="rc-vote">
+            {(isVoting || revealPhase) && <Sunburst />}
+            <CategoryPlate category={category} number={index + 1} total={categories.length} isTieBreaker={isTieBreaker} />
 
-            <div style={{ margin: '1rem 0', padding: '0.5rem', background: 'rgba(0,0,0,0.2)', borderRadius: '8px' }}>
-                Status: <strong>{activeRound.status.toUpperCase().replace('_', ' ')}</strong>
-                <br />
-                Votes: {voteCount} / {totalVoters}
-                {user.is_admin && (
-                    <div style={{ marginTop: '10px', display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap' }}>
-                        {voteCount === totalVoters && (activeRound.status === 'voting' || activeRound.status === 'tie_breaker') && (
-                            <button onClick={handleReveal} style={{ background: 'rgba(255, 165, 0, 0.2)', fontSize: '0.9em', padding: '5px 15px' }}>
-                                Reveal Votes
+            {error && <p className="error-text" role="alert">{error}</p>}
+
+            {isVoting && (isHost
+                ? <HostBoard voteCount={voteCount} totalVoters={totalVoters} onReveal={() => run(revealRound)} />
+                : <Ballot candidates={candidates} myVote={myVote} onVote={handleVote} />)}
+
+            {activeRound.status === 'revealing' && !showResult && revealPhase && (
+                <RevealSequence phase={revealPhase} items={reelItems} transform={reelTransform} transition={reelTransition} />
+            )}
+
+            {showResult && activeRound.result && !isTieBreaker && (isDraw
+                ? <DrawReveal round={activeRound} participants={participants} isHost={isHost} onTieBreaker={() => run(startTieBreaker)} />
+                : <WinnerReveal key={activeRound.result.winnerId} round={activeRound} participants={participants} />)}
+
+            {isHost && (
+                <div className="rc-host-controls">
+                    <div>
+                        {index > 0 && (
+                            <button onClick={() => run(prevRound)}>
+                                <Icon name="left" size={18} /> Previous category
                             </button>
                         )}
                     </div>
-                )}
-            </div>
-
-            {user.is_admin && (
-                <div style={{
-                    position: 'fixed',
-                    bottom: '30px',
-                    left: '30px',
-                    right: '30px',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    pointerEvents: 'none', // Allow clicking through the container
-                    zIndex: 1000
-                }}>
-                    <div style={{ pointerEvents: 'auto' }}>
-                        {categories.findIndex(c => c.id === activeRound.category_id) > 0 && (
-                            <button onClick={handlePrev} style={{ background: 'rgba(255, 255, 255, 0.1)', fontSize: '1em', padding: '10px 20px' }}>
-                                Previous Category
-                            </button>
-                        )}
-                    </div>
-
-                    <div style={{ pointerEvents: 'auto' }}>
-                        {(activeRound.status === 'completed' || (activeRound.status === 'revealing' && showResult && activeRound.result?.winnerId !== 'draw')) && (
-                            <button onClick={handleNext} style={{ background: 'rgba(0, 210, 255, 0.2)', fontSize: '1em', padding: '10px 20px' }}>
-                                {categories.findIndex(c => c.id === activeRound.category_id) === categories.length - 1 ? 'Finish & Return to Main Menu' : 'Next Category'}
+                    <div>
+                        {canGoNext && (
+                            <button className="rc-btn-gold rc-pulse" onClick={handleNext}>
+                                {isLast ? 'Finish the show' : 'Next category'} <Icon name="right" size={18} stroke={2.2} />
                             </button>
                         )}
                     </div>
                 </div>
             )}
-
-            {error && <p style={{ color: '#ff4d4d' }}>{error}</p>}
-            {msg && <p style={{ color: '#00ff00' }}>{msg}</p>}
-
-            {
-                (activeRound.status === 'voting' || activeRound.status === 'tie_breaker') && (
-                    !user.is_admin ? (
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))', gap: '15px', marginTop: '20px' }}>
-                            {candidates.map(p => (
-                                <div
-                                    key={p.id}
-                                    onClick={() => handleVote(p.id)}
-                                    style={{
-                                        cursor: 'pointer',
-                                        padding: '15px',
-                                        borderRadius: '12px',
-                                        border: myVote === p.id ? '2px solid var(--primary-color)' : '1px solid var(--glass-border)',
-                                        background: myVote === p.id ? 'rgba(0, 210, 255, 0.2)' : 'rgba(255,255,255,0.05)',
-                                        textAlign: 'center',
-                                        transition: 'transform 0.2s'
-                                    }}
-                                    onMouseOver={(e) => e.currentTarget.style.transform = 'scale(1.05)'}
-                                    onMouseOut={(e) => e.currentTarget.style.transform = 'scale(1)'}
-                                >
-                                    {/* Placeholder for photo */}
-                                    <div style={{ width: '60px', height: '60px', borderRadius: '50%', background: '#ccc', margin: '0 auto 10px', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-                                        <img
-                                            src={p.photo || 'https://api.dicebear.com/7.x/avataaars/svg?seed=' + p.name}
-                                            alt={p.name}
-                                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                                            onError={(e) => { e.target.onerror = null; e.target.src = 'https://api.dicebear.com/7.x/avataaars/svg?seed=' + p.name; }}
-                                        />
-                                    </div>
-                                    <div style={{ fontWeight: 'bold' }}>{p.name}</div>
-                                </div>
-                            ))}
-                        </div>
-                    ) : (
-                        <div style={{ marginTop: '2rem', padding: '2rem', background: 'rgba(255,255,255,0.05)', borderRadius: '12px' }}>
-                            <h3>Managing Round</h3>
-                            <p>Waiting for votes...</p>
-                        </div>
-                    )
-                )
-            }
-
-            {
-                activeRound.status === 'revealing' && !showResult && (
-                    <div style={{ marginTop: '50px' }}>
-                        <h2>The winner is...</h2>
-                        <div className="roulette-container">
-                            <div className="roulette-pointer"></div>
-                            <div
-                                className="roulette-track"
-                                style={{
-                                    transform: `translateX(calc(50% - 80px + ${rouletteTransform}px))`, // 80px is half card width (approx)
-                                    transition: rouletteTransition
-                                }}
-                            >
-                                {rouletteItems.map((item) => (
-                                    <div key={item.uniqueId} className={`roulette-card ${item.isWinner ? 'winner-card' : ''}`}>
-                                        <div style={{ width: '80px', height: '80px', borderRadius: '50%', background: '#ccc', marginBottom: '10px', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                            <img
-                                                src={item.photo || 'https://api.dicebear.com/7.x/avataaars/svg?seed=' + item.name}
-                                                alt={item.name}
-                                                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                                                onError={(e) => { e.target.onerror = null; e.target.src = 'https://api.dicebear.com/7.x/avataaars/svg?seed=' + item.name; }}
-                                            />
-                                        </div>
-                                        <div style={{ fontSize: '0.9em', fontWeight: 'bold', textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', width: '90%' }}>
-                                            {item.name}
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-                    </div>
-                )
-            }
-
-            {
-                showResult && activeRound.result && activeRound.status !== 'tie_breaker' && (
-                    <div style={{ marginTop: '30px', animation: 'fadeIn 1s' }}>
-                        {activeRound.result.winnerId !== 'draw' && <h2>🏆 Winner 🏆</h2>}
-                        {(() => {
-                            if (activeRound.result.winnerId === 'draw') {
-                                return (
-                                    <div>
-                                        <div style={{ width: '150px', height: '150px', borderRadius: '50%', border: '4px solid #fff', margin: '0 auto 20px', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#000' }}>
-                                            <span style={{ fontSize: '50px' }}>🤝</span>
-                                        </div>
-                                        <h1 style={{ color: '#fff' }}>It's a Draw!</h1>
-
-                                        <div style={{ marginTop: '20px' }}>
-                                            <h3>Tied Participants:</h3>
-                                            <div style={{ display: 'flex', justifyContent: 'center', gap: '15px', flexWrap: 'wrap', marginTop: '10px' }}>
-                                                {activeRound.tie_break_participants.map(id => {
-                                                    const p = participants.find(part => part.id === id);
-                                                    return (
-                                                        <div key={id} style={{ textAlign: 'center' }}>
-                                                            <div style={{ width: '60px', height: '60px', borderRadius: '50%', overflow: 'hidden', margin: '0 auto' }}>
-                                                                <img src={p?.photo || 'https://api.dicebear.com/7.x/avataaars/svg?seed=' + p?.name} alt={p?.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                                                            </div>
-                                                            <div>{p?.name}</div>
-                                                        </div>
-                                                    );
-                                                })}
-                                            </div>
-                                        </div>
-
-                                        {user.is_admin && (
-                                            <button onClick={handleTieBreaker} style={{ marginTop: '30px', background: '#ff4d4d', fontSize: '1.2em', padding: '10px 30px' }}>
-                                                Start Tie Breaker Round
-                                            </button>
-                                        )}
-                                    </div>
-                                );
-                            }
-
-                            const winner = participants.find(p => p.id === activeRound.result.winnerId);
-                            return (
-                                <div>
-                                    <div style={{ width: '150px', height: '150px', borderRadius: '50%', border: '4px solid gold', margin: '0 auto 20px', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#fff' }}>
-                                        <img
-                                            src={winner?.photo || 'https://api.dicebear.com/7.x/avataaars/svg?seed=' + winner?.name}
-                                            alt={winner?.name}
-                                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                                            onError={(e) => { e.target.onerror = null; e.target.src = 'https://api.dicebear.com/7.x/avataaars/svg?seed=' + winner?.name; }}
-                                        />
-                                    </div>
-                                    <h1 style={{ color: 'gold', textShadow: '0 0 10px rgba(255, 215, 0, 0.5)' }}>{winner?.name}</h1>
-
-                                    <div style={{ marginTop: '30px', textAlign: 'left', background: 'rgba(0,0,0,0.3)', padding: '20px', borderRadius: '10px' }}>
-                                        <h3>Vote Breakdown</h3>
-                                        <ul>
-                                            {Object.entries(activeRound.result.stats).map(([id, count]) => {
-                                                const p = participants.find(p => p.id === id);
-                                                return <li key={id}>{p?.name || 'Unknown'}: {count} votes</li>
-                                            })}
-                                        </ul>
-                                    </div>
-                                </div>
-                            );
-                        })()}
-                    </div>
-                )
-            }
-        </div >
+        </div>
     );
 };
 

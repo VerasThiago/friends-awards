@@ -93,7 +93,7 @@ export const buildRetrospective = (db) => {
     const mostAwards = leaders(all, s => s.awards);
     if (mostAwards) {
         highlights.push({
-            emoji: '👑', title: 'The Big Winner',
+            icon: 'crown', title: 'The Big Winner',
             people: mostAwards.people.map(s => s.person),
             line: `${mostAwards.value} award${mostAwards.value === 1 ? '' : 's'}`,
         });
@@ -101,7 +101,7 @@ export const buildRetrospective = (db) => {
     const mostVotes = leaders(all, s => s.votes);
     if (mostVotes) {
         highlights.push({
-            emoji: '⭐', title: 'Most Voted Overall',
+            icon: 'star', title: 'Most Voted Overall',
             people: mostVotes.people.map(s => s.person),
             line: `${mostVotes.value} votes across the night`,
         });
@@ -109,7 +109,7 @@ export const buildRetrospective = (db) => {
     const landslide = [...decided].filter(a => !a.tieBreak).sort((a, b) => b.share - a.share)[0];
     if (landslide && landslide.share > 0) {
         highlights.push({
-            emoji: '🌊', title: 'Biggest Landslide',
+            icon: 'wave', title: 'Biggest Landslide',
             people: [landslide.winner],
             line: `${landslide.category.name}: ${landslide.winnerVotes} of ${landslide.totalVotes} votes (${Math.round(landslide.share * 100)}%)`,
         });
@@ -117,7 +117,7 @@ export const buildRetrospective = (db) => {
     const closest = [...decided].filter(a => !a.tieBreak && a.ranking.length > 1).sort((a, b) => a.margin - b.margin)[0];
     if (closest) {
         highlights.push({
-            emoji: '😬', title: 'Closest Race',
+            icon: 'bolt', title: 'Closest Race',
             people: [closest.winner],
             line: `${closest.category.name}: won by ${closest.margin} vote${closest.margin === 1 ? '' : 's'}`,
         });
@@ -125,7 +125,7 @@ export const buildRetrospective = (db) => {
     const tieBreaks = awards.filter(a => a.tieBreak);
     if (tieBreaks.length) {
         highlights.push({
-            emoji: '🤝', title: 'Settled in a Tie-Breaker',
+            icon: 'handshake', title: 'Settled in a Tie-Breaker',
             people: tieBreaks.map(a => a.winner).filter(Boolean),
             line: tieBreaks.map(a => a.category.name).join(' · '),
         });
@@ -133,7 +133,7 @@ export const buildRetrospective = (db) => {
     const almost = leaders(all.filter(s => s.awards === 0), s => s.votes);
     if (almost) {
         highlights.push({
-            emoji: '🥈', title: 'So Close, Every Time',
+            icon: 'medal', title: 'So Close, Every Time',
             people: almost.people.map(s => s.person),
             line: `${almost.value} votes and no trophy... yet`,
         });
